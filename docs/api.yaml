@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 info:
   title: StudyRoom A01 공통 설계 결정안
-  version: 0.2.0-a01
+  version: 0.2.1-a01
   description: 송원진 제공 결정사항 반영 / 고유민 공동 승인 대기. 제품 미구현. API camelCase·DB snake_case
     명시 매핑, ID 문자열, 시간 오프셋 필수. unknown 요청필드400. 오류코드 대응은 x-error-codes. 설정/제약은 requirements.md·erd.md
     참조.
@@ -1064,7 +1064,7 @@ components:
       - name
       - email
       - password
-      - passwordConfirm
+      - passwordConfirmation
       properties:
         name:
           type: string
@@ -1083,15 +1083,15 @@ components:
           writeOnly: true
           description: 최소12자 및 UTF-8 72바이트 이하. maxLength는 바이트 제약이 아니므로 별도 검증. BCrypt
             저장, trim/절단 금지.
-        passwordConfirm:
+        passwordConfirmation:
           type: string
           minLength: 12
           maxLength: 72
           writeOnly: true
           description: 최소12자 및 UTF-8 72바이트 이하. maxLength는 바이트 제약이 아니므로 별도 검증. BCrypt
             저장, trim/절단 금지.
-      description: passwordConfirm 일치 검증 후 저장하지 않음. role 등 알 수 없는 필드400. 이메일 trim/lower
-        정규화.
+      description: passwordConfirmation 일치 검증 후 저장하지 않음. role 등 알 수 없는 필드400. 이메일
+        trim/lower 정규화.
     LoginRequest:
       type: object
       additionalProperties: false
@@ -1797,3 +1797,8 @@ components:
           schema:
             type: string
             pattern: ^[0-9]+$
+x-joint-review-pending:
+  bookingCapacityExceededHttp409: 예약신청 정원초과409는 공동확인대기 세부안. 정원축소409는 기존결정.
+  closureStartStrictlyFuture: startAt > now 경계해석은 공동확인대기.
+  closureMax720ElapsedHours: 최대30일을 경과720시간으로 해석하는 세부안은 공동확인대기.
+  securityVersion: API로 노출하지 않는 DB/세션 철회 추가보완안, 공동검토후확정.

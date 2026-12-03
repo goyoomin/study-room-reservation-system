@@ -65,11 +65,25 @@ BCrypt 바이트·권한명령/세션철회·감사·rate-limit·배타제약 �
   외부 답신은 해당 팀원이 내용·대상을 승인한 뒤 게시한다. 승인 대행/미실행 성공/허위 확인 금지.
 
 ## CI·기록
+### A01 문서 PR의 현재 검사
+- a01-docs: OpenAPI3.1·필드/오류/상태 계약·정상/오류 요청16건·로컬 문서 링크·PR 경로 회귀 테스트7개.
+- source-policy: 실제 GitHub PR 이벤트로 같은 저장소인지, 개인기능→dev/dev→main/main→dev 경로인지 검사.
+- 실행 명령과 의존성은 scripts/requirements-docs.txt, scripts/validate_docs.py, scripts/check_pr_source.py,
+  scripts/tests/ 및 .github/workflows/a01-docs.yml에 보관한다. 테스트 관련 설정·검사 코드만 추가한다.
+- 경로 필터/조건 없이 dev/main 대상 PR에서 실행, 읽기 전용 권한·운영 Secrets 미사용.
+- 문서 PR 병합 전: 위 두 검사 **실제 GitHub 실행 성공** + 상대승인 + 공동확인 항목 합의 + 최신변경 재검증.
+  로컬 성공만으로 GitHub CI 성공으로 쓰지 않는다. 문서/PR경로 검사 성공은 제품 기능 검증 성공이 아니다.
+- dev 보호는 확인 당시 활성, required checks는 비어 있었다. 관리자 고유민이 최초 실행 후
+  a01-docs/source-policy를 필수검사로 등록하고 실패 시 병합 차단을 확인해야 한다. 이 작업에서 보호설정은 바꾸지 않는다.
+
+### A02 이후 제품 검사 도입
 - backend-test: 컴파일·단위·기본 API 테스트.
 - frontend-check: ESLint·타입·Vitest·프로덕션 빌드.
 - integration-test: 실제 PG 통합·필수 Playwright E2E.
 - source-policy: 개인 기능→dev, dev→main, 명시한 main→dev 동기화 예외만 허용.
-- A02부터 존재하는 기능에 맞는 최소 검사 도입, A12에 전체·배포 재현 확대.
+- A02부터 실행골격이 생기면 backend-test/frontend-check를 실제 빌드·테스트로 도입하고,
+  실제 DB·핵심 E2E가 구성되면 integration-test를 추가한다. 미구현 검사를 빈 성공job으로 만들지 않는다.
+  존재하는 기능에 맞는 최소 검사 도입, A12에 전체·배포 재현 확대.
   조건/경로로 필수 job을 건너뛰어 성공으로 간주하지 않는다. 앱이 없는 A01은 문서 검사와 제품 CI를 구분한다.
 - 공개 PR 비밀값 제공 금지, 최소 Actions 권한. 검증된 main을 Docker Compose로 수동 배포, 자동 운영 배포 후순위.
 - 필수 검증 미확인/실패는 병합 보류. 실제 명령·환경·SHA·시각·결과·남은 위험 기록.

@@ -22,9 +22,9 @@ A01 문서 검사 실제 결과는 [test-results/a01-design.md](test-results/a01
 | AU06 | CSRF 없는 모든 변경 요청 | 403 CSRF_INVALID, 가입/로그인/로그아웃·PATCH·DELETE 포함 |
 | AU07 | 로그인/로그아웃 후 토큰 갱신 | 새 토큰으로 정상, 옛 토큰 정책 검증 |
 | AU08 | 이메일 trim/case 중복·동시 가입 | 한 계정만 생성, 나머지409 EMAIL_ALREADY_EXISTS |
-| AU09 | 이름 경계·암호최소12·UTF-8 72바이트·확인불일치·role 삽입 | 잘못된 입력400, 확인값 미저장, 평문/해시 응답·로그 미노출 |
+| AU09 | 이름 경계·암호최소12·UTF-8 72바이트·passwordConfirmation 불일치·role 삽입 | 잘못된 입력400, 확인값 미저장, 평문/해시 응답·로그 미노출 |
 | AU10 | 최초 ADMIN 반복 초기화·마지막 ADMIN 동시 강등 | 반복 초기화 거절·마지막 ADMIN 유지 |
-| AU11 | 별도 명령으로 권한 변경 | 버전 원자 변경, 기존 세션 다음 요청401·새 로그인 새 권한 |
+| AU11 | 별도 명령으로 권한 변경(D08 보완안 채택 시) | 버전 원자 변경, 기존 세션 다음 요청401·새 로그인 새 권한 |
 | AU12 | 로그인 제한 5분 실패5회 후 다음 요청, TTL/IP 위조/비존재계정 | 429+Retry-After, 창 만료 후 해제, 신뢰프록시만 사용 |
 
 인증 테스트는 CSRF 필터가 먼저403을 낼 수 있으므로 인증과 CSRF를 각각 충족/위반하는 조건을 명확히 분리한다.
@@ -89,3 +89,16 @@ HTTP응답·최종 DB·실패원인 모두 검사, 여러 번 반복. 503을409 
 명령/환경/커밋SHA/UTC시각/실행자/실제PASS·FAIL·NOT RUN·BLOCKED/로그·화면증거/미실행이유/위험을 기록한다.
 민감정보·실제 개인정보 대신 가상 데이터 사용. 핵심 검증 실패·미확인이면 병합 보류.
 관련 변경 후 재실행·상대 리뷰·최신 dev 반영 재검증, 수정 후 재승인. 자동검증은 사람 승인을 대체하지 않는다.
+
+## A01 문서 검사와 제품 검증의 구분
+현재 A01은 a01-docs/source-policy를 실행한다. 재현 명령:
+```sh
+python -m pip install -r scripts/requirements-docs.txt
+python scripts/validate_docs.py
+python -m unittest discover -s scripts/tests -v
+python scripts/check_pr_source.py <PR-이벤트-JSON-경로>
+```
+위 검사는 API명세·요청예제·문서링크와 PR경로만 검증한다. AU/BK/OP/CC 제품 시나리오는 여전히 NOT RUN이다.
+계약 검사에서 passwordConfirmation 정상 요청을 허용하고 이전 필드만 보낸 요청은 거절한다.
+예약 정원초과409/제한 시작시각/720시간·D08은 공동확인 후 해당 제품 경계 테스트 기대값을 확정한다.
+A02에서 backend/frontend 빌드·테스트, 실제 DB/E2E가 준비되면 integration-test, A12에서 배포·복구 검증으로 확장한다.
