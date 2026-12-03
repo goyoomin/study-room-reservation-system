@@ -1,39 +1,37 @@
-# A01 Task Brief
-Type: other (설계 문서)
+# A01 작업 개요
+유형: 설계 문서 (제품 구현 제외)
 
-## Goal
-송원진이 요구사항·예약 정책·API·DB 초안을 작성하고 고유민이 검토할 PR을 준비한다.
+## 목표
+송원진 제공 29절 결정사항을 기존 문서에 반영하고 API/DB/정책을 교차 검증해 공동 검토 PR을 준비한다.
 
-## Inputs / Outputs
-- 입력: studyroom-team-plan.pdf A01, 사용자 지시, 기존 README.
-- 출력: docs/requirements.md, docs/api.yaml, docs/erd.md, docs/collaboration.md, docs/a01-review.md.
+## 입력·출력
+- 입력: 사용자 A01 결정사항, studyroom-team-plan.pdf, 기존 A01 문서/커밋0e51ee1.
+- 출력: requirements/api/erd/architecture/decisions/collaboration/test-plan, 검토·검증 기록, .gitignore.
 
-## Constraints
-- Java/Spring Boot, React/TypeScript, PostgreSQL. A02 코드·실행 골격은 범위 밖.
-- 개인 브랜치 → dev PR → main PR. 직접 dev/main 푸시·승인 대행 금지.
-- 실제 수행자 송원진. 고유민의 검토와 합의는 아직 이루어지지 않았다.
+## 제약
+- A01~A13 역할·각100시간 계획 유지. A02 구현·DB 적용·PR 병합·배포 금지.
+- 실제 사람 작성자, 개인브랜치→dev PR. 두 사람 공동 승인 미확인 상태 유지.
 
-## Evaluation
-- OpenAPI 문법·참조·예제와 정책/ERD 일치 검증, git diff 점검, 상대의 설계 승인.
+## 평가
+- OpenAPI3.1·오류/상태/DTO·ERD·시간/권한/제약/잠금·문서링크·범위 교차 검사, 고유민 검토.
 
-## Requirements
-- REQ-001 (must): 이용자·운영자 흐름과 기능별 수용 조건 명시.
-- REQ-002 (must): API/DB/시간·권한·경합 규약을 일관되게 정의.
-- REQ-003 (must): 미확정 제안과 실제 합의 상태 구분.
-- REQ-004 (must): dev 대상 PR과 상대 검토를 거쳐 완료 처리.
+## 요구사항
+- REQ-001 (필수): 이용자/운영자 흐름·정책·수용 조건 반영.
+- REQ-002 (필수): /api/v1 OpenAPI3.1·DB·정책·오류의 일치.
+- REQ-003 (필수): 결정안 반영과 공동 승인 대기 구분.
+- REQ-004 (필수): 개인브랜치 PR·상대검토, dev/main 직접 변경 금지.
+- REQ-005 (필수): 실제 기술/스킬 확인과 호환성 근거·미검증 범위 기록.
+- REQ-006 (필수): 역할·선행·공통파일·테스트/AI/CI 규칙과 지침 제외.
 
-## Facts vs assumptions
-- FACT: 송원진/고유민 2인, 주 담당과 상호 리뷰, A01 시작 요청.
-- ASSUMPTION: 독점 룸 예약·30분 단위 등 정책은 검토용 제안.
+## 사실·보완안
+- 사실: 사용자가 최대3시간/14개날짜/세션/PG배타제약 등 결정사항 제공.
+- 보완안: 별도 권한명령의 세션철회를 위한 security_version(D08), 명령 직렬화.
 
-## Repository
-- Baseline: README 1개뿐, 제품 코드·의존성·테스트 명령 없음. 테스트 NOT RUN (미구축).
-- Change: 위 문서, TASK_BRIEF.md, README.md의 안내와 오타 수정, 검증 기록.
-- Leave: main/dev, 제품 코드, 팀원 계정·승인, 보호 설정.
+## 저장소
+- 시작: 개인브랜치0e51ee1, 미커밋변경 없음. 제품코드/의존성/테스트명령 없음.
+- 변경: 위 설계문서·README·현재파일·.gitignore·로컬지침(추적제외).
+- 보존: main/dev, 기존A01커밋/브랜치, 다른팀원 파일·인증정보.
 
-## Plan
-1. 기존 상태 확인 → 2. 설계 초안 → 3. 문서 검증 → 4. 개인 브랜치 커밋·PR.
-
-## Decision log
-- A01에서 예약/제한 테이블 계약 선행 정의 → A05 가용성 개발 의존성 해소.
-- 공통 모델·최소 CI는 A02부터 마련하고 A12에서 확장하도록 제안.
+## 순서·결정
+현황/지침 확인 → 공식호환성 조사 → 결정안 반영 → 명세/문서 검증 → 개인커밋·draft PR.
+공통schema·A07잠금계약은 A05이전, 최소CI는 A02부터. 작성이 두사람의 설계승인을 뜻하지 않는다.

@@ -1,103 +1,174 @@
-# A01 데이터 모델·트랜잭션 초안
-작성: 송원진 / 고유민 검토 대기. 실제 migration/제품 코드가 아니다.
-정책 원문: [requirements.md](requirements.md), 응답 계약: [api.yaml](api.yaml).
+# StudyRoom — A01 데이터 모델·무결성 계약
+송원진 제공 결정안 반영 / 공동 승인 대기. 아래 SQL은 **설계 예시**이며 Flyway 파일 생성·DB 적용은 하지 않았다.
+[요구사항](requirements.md) · [API](api.yaml) · [설계 결정](decisions.md).
 
+## Mermaid ERD
 ```mermaid
 erDiagram
-    MEMBER ||--o{ RESERVATION : makes
-    ROOM ||--o{ RESERVATION : receives
-    ROOM ||--o{ CLOSURE : blocks
-    MEMBER ||--o{ CLOSURE : creates
-    MEMBER {
+    members ||--o{ reservations : books
+    members o|--o{ reservations : cancels
+    rooms ||--o{ reservations : receives
+    rooms ||--o{ closures : blocks
+    members ||--o{ closures : creates
+    members o|--o{ closures : releases
+    members o|--o{ audit_logs : acts
+    members {
         bigint id PK
         varchar email UK
         varchar password_hash
         varchar name
         varchar role
-        timestamptz created_at
-    }
-    ROOM {
-        bigint id PK
-        varchar name
-        varchar description
-        integer capacity
-        boolean active
+        bigint security_version
         timestamptz created_at
         timestamptz updated_at
     }
-    RESERVATION {
+    rooms {
+        bigint id PK
+        varchar name
+        varchar location
+        integer capacity
+        varchar description
+        varchar status
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    reservations {
         bigint id PK
         bigint member_id FK
         bigint room_id FK
-        timestamptz starts_at
-        timestamptz ends_at
-        integer attendees
+        timestamptz start_at
+        timestamptz end_at
+        integer attendee_count
         varchar status
-        timestamptz cancelled_at
         timestamptz created_at
+        timestamptz updated_at
+        timestamptz cancelled_at
+        bigint cancelled_by FK
     }
-    CLOSURE {
+    closures {
         bigint id PK
         bigint room_id FK
         bigint created_by FK
-        timestamptz starts_at
-        timestamptz ends_at
+        bigint released_by FK
+        timestamptz start_at
+        timestamptz end_at
         varchar reason
-        boolean active
+        varchar status
         timestamptz created_at
-        timestamptz deactivated_at
+        timestamptz updated_at
+        timestamptz released_at
+    }
+    audit_logs {
+        bigint id PK
+        bigint actor_id FK
+        varchar actor_type
+        varchar action
+        varchar resource_type
+        bigint resource_id
+        timestamptz occurred_at
+        jsonb changes
     }
 ```
 
-## 필드·삭제·조회 계약
-- ID는 양의 정수 bigint이며 API에서는 JavaScript 정밀도 손실을 피하도록 숫자로만 구성된 문자열로 직렬화한다.
-- MEMBER: email 최대 254자·앞뒤 공백 제거·소문자 정규화 후 UNIQUE, name 1~50자,
-  password_hash는 평문 금지, role은 USER/ADMIN CHECK. 가입 API에 role 입력 없음.
-- ROOM: name 1~100자, description 최대 1000자, capacity 1~100, active 기본 true.
-  hard delete API 없음. 비활성 룸은 공개 목록/상세/가용성에서 숨기고 예약 내역에서는 보존한다.
-- RESERVATION: starts_at < ends_at, attendees 1~100, status ACTIVE/CANCELLED,
-  ACTIVE면 cancelled_at NULL, CANCELLED면 NOT NULL. 회원/룸 FK 삭제 RESTRICT.
-- CLOSURE: starts_at < ends_at, reason 1~200자, active 기본 true,
-  active면 deactivated_at NULL, 비활성이면 NOT NULL. 해제는 행 삭제 대신 상태 변경.
-- 시각은 모두 timestamptz NOT NULL(위 nullable 항목 제외), 생성 시각은 서버가 기록.
-- 예약 응답은 ROOM에서 조회한 현재 roomName을 포함한다. 룸 비활성에도 이름 제공, 과거 이름 스냅샷은 제외.
-- 응답에는 password_hash/session_id/CSRF 내부 저장값을 노출하지 않는다. 세션 저장 전략은 A02에서 결정한다.
-- 사용자 탈퇴와 개인정보 보존 기간은 MVP 제외. 공개 데모는 가상 계정·합성 데이터만 사용한다.
+## 자료형·NULL·정규화
+모든 PK: BIGINT GENERATED AS IDENTITY, API는 양의 정수 문자열. 모든 FK는 BIGINT.
+아래 선택값을 제외하고 전부 NOT NULL, 모든 시각 TIMESTAMPTZ. 생성/수정 시각은 서버에서 기록한다.
 
-## 인덱스 후보
-- MEMBER(email) UNIQUE.
-- ROOM(active, id).
-- RESERVATION(member_id, starts_at, id), (room_id, starts_at, ends_at) WHERE status='ACTIVE'.
-- CLOSURE(room_id, starts_at, ends_at) WHERE active=true.
-- 운영자 날짜 필터는 starts_at 인덱스 후보. 실제 데이터와 EXPLAIN으로 필요성을 검토하며 성능 향상을 미리 주장하지 않는다.
-- 목록 정렬: 룸은 id ASC, 예약은 starts_at DESC/id DESC, 제한은 starts_at ASC/id ASC.
-
-## 겹침과 쓰기 규약
-두 구간의 겹침 조건은 existing.starts_at < requested.ends_at AND existing.ends_at > requested.starts_at.
-모든 룸 관련 쓰기는 동일 트랜잭션에서 **룸 행 SELECT FOR UPDATE → 최신 상태 재조회 → 검증 → 변경 → commit**을 따른다.
-PostgreSQL READ COMMITTED를 제안하며 잠금 획득 후 별도 조회문으로 최신 커밋 상태를 확인한다.
-가용성 조회는 참고 정보이고 생성 트랜잭션에서 다시 확인한다.
-
-| 작업 | 잠금 후 확인과 처리 |
+| 테이블 | 자료형·제약 |
 |---|---|
-| 예약 생성 | 룸 active·정원·시간 정책, ACTIVE 예약 및 활성 제한 겹침 검사 후 INSERT |
-| 취소 | 예약의 room_id로 룸 먼저 잠금, 예약 재조회·소유권·상태·시각 검증 후 CANCELLED |
-| 제한 등록 | 룸 잠금·존재 검사, 유효 시간과 ACTIVE 예약/활성 제한 겹침 검사 후 INSERT |
-| 제한 해제 | 룸 잠금, 제한 재조회 후 active=false. 반복 해제는 같은 최종 상태로 200 |
-| 룸 변경 | 룸 잠금, 정원 축소 시 ends_at > 서버 현재 시각인 ACTIVE 예약 참석 인원 확인, 기존 예약 보존 |
+| members | email VARCHAR(254) UNIQUE·trim/lower 정규화; password_hash VARCHAR(255); name VARCHAR(50), 길이2~50; role VARCHAR(20) USER/ADMIN; created_at/updated_at |
+| rooms | name VARCHAR(50) 길이1~50·trim 저장; location VARCHAR(100) 길이1~100; capacity INTEGER1~100; description VARCHAR(1000) NULL 가능; status VARCHAR(20) ACTIVE/INACTIVE; created_at/updated_at |
+| reservations | member_id/room_id FK; start_at/end_at; attendee_count INTEGER1~100; status VARCHAR(20) ACTIVE/CANCELLED; created_at/updated_at; cancelled_at/cancelled_by FK는 NULL 가능 |
+| closures | room_id/created_by FK; start_at/end_at; reason VARCHAR(200) 길이1~200; status VARCHAR(20) ACTIVE/RELEASED; created_at/updated_at; released_at/released_by FK는 NULL 가능 |
+| audit_logs | actor_id FK는 최초 SYSTEM 작업만 NULL 가능; actor_type VARCHAR(20) MEMBER/SYSTEM; action VARCHAR(50); resource_type VARCHAR(30); resource_id BIGINT; occurred_at; changes JSONB (민감정보 제외) |
 
-락 순서는 ROOM → RESERVATION/CLOSURE로 통일한다. 인증·기본 입력 검증은 사전 수행해도 되지만
-상태·시간·권한의 최종 판정은 트랜잭션 안에서 수행한다. 요청 간 room_id/member_id 변경은 허용하지 않는다.
+members의 추가 `security_version BIGINT NOT NULL DEFAULT 0 CHECK >=0`는 원문 필드 외 **최소 보완안(D08)**.
+역할 변경 명령과 웹 서버의 세션 철회를 일관되게 연결한다. A01 공동 검토 대상임을 명시한다.
+이메일은 CHECK(email=lower(btrim(email)))와 UNIQUE로 정규화를 강제한다.
+룸 이름은 UNIQUE INDEX ON rooms(lower(btrim(name)))를 사용한다. 비활성 룸도 이름을 재사용하지 않는다.
+따라서 trim/영문 대소문자 차이로 중복 등록·수정하면 409 ROOM_NAME_DUPLICATED.
 
-겹침은 409(RESERVATION_CONFLICT/CLOSURE_CONFLICT), 예약 후 시작된 취소는 409(CANCELLATION_CLOSED).
-잠금 대기 시간은 A02/A07에서 설정·검증한다. 잠금 타임아웃은 겹침 성공으로 해석하지 않고
-503(SERVICE_BUSY)로 응답·기록하는 것을 제안한다. 내부 오류·SQL은 숨긴다.
+## CHECK·FK·상태 불변식
+- start_at < end_at, 문자열 길이·유효 상태·양의 정원/인원 CHECK.
+- ACTIVE 예약: cancelled_at/cancelled_by 모두 NULL. CANCELLED 예약: 둘 다 NOT NULL,
+  cancelled_by=member_id. 취소 권한과 당시 시각은 서비스에서도 재검증한다.
+- ACTIVE 제한: released_at/released_by 모두 NULL. RELEASED 제한: 둘 다 NOT NULL.
+- FK는 명시적 RESTRICT/NO ACTION, 예약·회원·룸·운영 이력 자동 연쇄 삭제 금지.
+- 예약 시간의 현재 시각/룸 정원/영업시간은 다른 행·설정과 관련되므로 서비스 트랜잭션에서 검증한다.
+  now() 기반 CHECK를 정적인 무결성 제약으로 오인하지 않는다.
+- audit resource_type/resource_id는 다형적 대상을 가리켜 단일 FK로 강제하지 않는다. 타입·존재는 작성 서비스 검증.
+  MEMBER 작업 actor_id 필수, SYSTEM은 최초 초기화 같은 실제 시스템 작업만 허용한다.
+- 변경 감사는 같은 트랜잭션에서 성공한 변경만 기록한다. 실패/로그인 제한은 민감정보 없는 별도 보안 로그.
+  changes는 허용 필드(name/location/capacity/status/reason 등)만 포함하고 암호·해시·세션·토큰·실제 개인정보 제외.
 
-대안: PostgreSQL 배타 제약은 예약 간 겹침을 DB에서 강제할 수 있으나, 예약과 제한 간 정합성은 별도 규약이 필요하다.
-MVP는 룸 행 잠금으로 공통 쓰기를 직렬화하고 실제 PostgreSQL 경합 테스트로 검증한다. SQL 직접 쓰기가 이 규약을
-우회할 수 있다는 한계와 많은 요청이 같은 룸에 몰릴 때의 대기 비용을 기록한다.
+## API DTO 매핑
+| DB | API |
+|---|---|
+| start_at / end_at | startAt / endAt |
+| attendee_count | attendeeCount |
+| member_id / room_id | memberId / roomId (문자열) |
+| cancelled_at / cancelled_by | cancelledAt / cancelledBy |
+| created_by / released_by / released_at | createdBy / releasedBy / releasedAt |
+| created_at / updated_at | createdAt / updatedAt |
 
-## migration 계획
-A01 계약 → A02 최소 MEMBER/ROOM/RESERVATION/CLOSURE 스키마 순차 PR → 기능별 확장.
-가용성 A05가 예약 테이블 A07·제한 테이블 A10의 최초 생성에 막히지 않게 순서를 조정한다.
-번호 예약 장부를 이슈에 남기고 이미 적용된 migration은 수정하지 않는다. 세션 DB 저장 채택 시 별도 계약을 추가한다.
+내 예약에는 현재 roomName을 포함한다. 운영자 예약 전용 DTO에 memberName을 추가하고 기본 이메일 제외.
+Entity/hash/security_version/세션 정보를 직접 응답하지 않는다. CSRF API의 의도된 토큰만 별도 허용.
+
+## PostgreSQL 배타 제약 (설계 예시)
+PostgreSQL17의 [범위 타입](https://www.postgresql.org/docs/17/rangetypes.html)과
+[btree_gist](https://www.postgresql.org/docs/17/btree-gist.html)를 사용한다. BIGINT 동등 비교와 tstzrange 겹침을 결합한다.
+```sql
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+-- 실제 Flyway 순번/테이블 생성 후 아래 제약을 적용할 계획이다.
+ALTER TABLE reservations ADD CONSTRAINT reservations_room_active_no_overlap
+  EXCLUDE USING gist
+  (room_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&)
+  WHERE (status = 'ACTIVE');
+ALTER TABLE reservations ADD CONSTRAINT reservations_member_active_no_overlap
+  EXCLUDE USING gist
+  (member_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&)
+  WHERE (status = 'ACTIVE');
+ALTER TABLE closures ADD CONSTRAINT closures_room_active_no_overlap
+  EXCLUDE USING gist
+  (room_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&)
+  WHERE (status = 'ACTIVE');
+```
+같은 룸·회원의 인접 구간은 허용하고 겹침만 차단한다. 범위 컬럼을 중복 저장하지 않고 표현식으로 사용한다.
+다른 테이블인 예약/제한 간에는 이 제약만으로 충돌을 막을 수 없어 아래 공통 잠금을 반드시 함께 쓴다.
+
+## 공통 잠금·트랜잭션 규약
+READ COMMITTED, @Transactional, 룸은 PESSIMISTIC_WRITE(SELECT FOR UPDATE).
+기본 순서: ROOM → 필요한 예약/제한 행. 한 트랜잭션은 한 룸만 변경한다.
+- 생성: 인증/입력 검증 → 트랜잭션 → 룸 잠금 → 최신 active/정원/시각 확인 →
+  룸 예약/제한 겹침 → 회원 다른 룸의 ACTIVE 겹침 → INSERT/flush → DB 제약 확인 → commit.
+- 취소: 본인 대상의 room_id 확인 → 룸 잠금 → 예약 재조회 → 소유자/상태/시각 → 상태·취소자·시각 변경.
+- 제한 등록: 룸 잠금 → ACTIVE 룸/시각·기간·단위/예약·제한 겹침 확인 → INSERT·감사.
+- 제한 해제: 룸 잠금 → 제한 재조회 → RELEASED/해제자/시각·감사. 반복 요청은 204.
+- 룸 상태/정원 변경: 룸 잠금 → 최신 예약 확인 → 변경·감사. 기존 예약/제한은 보존.
+
+별도 조회문은 잠금을 얻은 뒤 READ COMMITTED의 최신 커밋 데이터를 읽는다. 가용성 결과를 재사용하지 않는다.
+동일 회원이 다른 룸에 동시에 생성하면 룸 잠금만으로는 직렬화되지 않는다. 회원 배타 제약이 최종 방어선이다.
+사전 조회가 모두 통과해도 INSERT/flush/commit에서 제약 위반이 날 수 있으므로 트랜잭션 **바깥 경계**에서
+SQLSTATE23P01과 내부 제약을 구별해 409 RESERVATION_CONFLICT / MEMBER_RESERVATION_CONFLICT /
+CLOSURE_CONFLICT로 매핑한다. 실패한 트랜잭션 안에서 쿼리를 계속하거나 201을 먼저 보내지 않는다.
+
+잠금 타임아웃·데드락은 503 SERVICE_TEMPORARILY_UNAVAILABLE, 상세 SQL/제약명 미노출.
+자동 무한 재시도 금지. A07은 경합 테스트로 409와 일시 장애를 구분하고 재시도 필요성·대기 상한을 결정한다.
+룸 잠금 없이 DB에 직접 쓰는 경로는 예약/제한 교차 무결성을 깨뜨릴 수 있어 금지한다.
+
+## 관리 명령·세션 철회
+권한 변경은 웹 UI가 아닌 접근 통제 명령으로, 공통 DB advisory transaction lock 하나로 권한 변경 명령끼리
+직렬화한 뒤 대상 회원을 잠근다. 마지막 ADMIN인지 재확인하고 role/security_version/updated_at/감사를 함께 commit한다.
+이 명령은 룸을 잠그지 않아 룸 쓰기와의 역순 잠금을 피한다. 사용자의 세션은 로그인 시의 버전을 보관하고
+다음 인증 요청마다 DB 버전이 다르면 세션을 무효화·401 처리한다. 이미 처리 중인 요청을 소급 취소하는 것은 아니다.
+첫 ADMIN 생성 명령도 같은 관리 잠금 아래 이미 ADMIN이 있으면 거절하며 임의 계정의 ADMIN 승격 기능으로 재사용하지 않는다.
+명령 실행 OS/운영 인증 주체와 권한 확인 방법은 A03에서 구체화하고 단순 입력 actorId를 인증으로 믿지 않는다.
+
+## 인덱스·Flyway·선행 관계
+후보: reservations(member_id,start_at,id), (room_id,start_at,end_at) 부분 인덱스,
+운영 검색(start_at,id)/(created_at,id), closures(room_id,start_at,end_at) 부분 인덱스, rooms(status,id).
+배타 제약이 이미 만든 인덱스와 중복되지 않게 EXPLAIN ANALYZE·실제 데이터로 결정한다.
+A02 공통 migration PR에서 btree_gist·members/rooms/reservations/closures·제약·audit_logs를 준비한다.
+가용성 A05 이전 공통 테이블 준비, A07 잠금 계약 선행. 번호는 송원진이 예약·관리한다.
+기존 적용 Flyway 수정/순서 뒤바꿈 금지, 새 migration으로 변경하고 ddl-auto=validate.
+A02에서 확장 권한·깨끗한 DB 적용·업그레이드·JPA validate를 실제 검증한다. A01은 실행하지 않았다.
