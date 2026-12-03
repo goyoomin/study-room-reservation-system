@@ -1,0 +1,962 @@
+openapi: 3.0.3
+info:
+  title: 스터디룸 예약 서비스 A01 초안
+  version: 0.1.0-draft
+  description: 송원진 작성 / 고유민 검토 대기. 구현·공동 승인 전 계약 제안. ID는 양의 정수 문자열, 시각은 오프셋 포함 ISO
+    8601. 정책은 requirements.md 참고.
+servers:
+- url: http://localhost:8080
+  description: 예시 주소, 실행 중인 서버 아님
+paths:
+  /api/auth/csrf:
+    get:
+      operationId: getCsrfToken
+      summary: CSRF 토큰 발급
+      tags:
+      - 인증
+      security: []
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfToken'
+  /api/auth/signup:
+    post:
+      operationId: signup
+      summary: 이용자 가입
+      tags:
+      - 인증
+      security: []
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '400':
+          $ref: '#/components/responses/400'
+        '403':
+          $ref: '#/components/responses/403'
+        '409':
+          $ref: '#/components/responses/409'
+      description: role은 USER 고정. 이메일은 trim/lowercase 정규화. 비밀번호는 12~64자, 해시만 저장. 가입은
+        로그인하지 않음.
+      parameters:
+      - &id001
+        name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: GET /api/auth/csrf로 발급. 로그인 후 재발급.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+  /api/auth/login:
+    post:
+      operationId: login
+      summary: 세션 로그인
+      tags:
+      - 인증
+      security: []
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+      description: 세션 ID 회전 및 Set-Cookie. 잘못된 이메일/암호는 동일한 401 메시지. 성공 후 CSRF 토큰 재조회.
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+  /api/auth/me:
+    get:
+      operationId: getMe
+      summary: 현재 로그인 사용자
+      tags:
+      - 인증
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '401':
+          $ref: '#/components/responses/401'
+  /api/auth/logout:
+    post:
+      operationId: logout
+      summary: 세션 로그아웃
+      tags:
+      - 인증
+      security:
+      - SessionCookie: []
+      responses:
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '204':
+          description: 세션 무효화·쿠키 만료, 응답 본문 없음
+      parameters:
+      - *id001
+  /api/rooms:
+    get:
+      operationId: listRooms
+      summary: 활성 룸 목록
+      tags:
+      - 룸
+      security: []
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomPage'
+        '400':
+          $ref: '#/components/responses/400'
+      description: id ASC 정렬. 일반 사용자에게 비활성 룸 미노출.
+      parameters:
+      - &id002
+        name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - &id003
+        name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+  /api/rooms/{roomId}:
+    get:
+      operationId: getRoom
+      summary: 활성 룸 상세
+      tags:
+      - 룸
+      security: []
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+        '400':
+          $ref: '#/components/responses/400'
+        '404':
+          $ref: '#/components/responses/404'
+      parameters:
+      - name: roomId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+  /api/rooms/{roomId}/availability:
+    get:
+      operationId: getAvailability
+      summary: 날짜별 가용 30분 슬롯
+      tags:
+      - 룸
+      security: []
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '400':
+          $ref: '#/components/responses/400'
+        '404':
+          $ref: '#/components/responses/404'
+      description: Asia/Seoul 오늘~29일 뒤. 영업시간 내 미래 30분 슬롯 중 활성 예약/제한 제외. 여러 슬롯 선택 시
+        생성 API가 전체 구간을 다시 검증.
+      parameters:
+      - name: roomId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: date
+        in: query
+        required: true
+        schema: &id004
+          type: string
+          format: date
+          example: '2027-01-05'
+  /api/reservations:
+    post:
+      operationId: createReservation
+      summary: 룸 독점 예약 생성
+      tags:
+      - 예약
+      security:
+      - SessionCookie: []
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '503':
+          $ref: '#/components/responses/503'
+      description: 본인 ID는 세션에서 결정. 30분 단위, 최소 30분·최대 4시간, 영업시간·예약 범위 확인. 같은 룸 행 잠금
+        후 활성 예약/제한 재조회. 겹침 409. 응답 유실은 내 예약 목록으로 확인.
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationCreateRequest'
+  /api/reservations/mine:
+    get:
+      operationId: listMyReservations
+      summary: 내 예약 목록
+      tags:
+      - 예약
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationPage'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+      description: 세션 본인 예약만, startsAt DESC/id DESC. 종료한 ACTIVE도 이력으로 조회.
+      parameters:
+      - *id002
+      - *id003
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - ACTIVE
+          - CANCELLED
+  /api/reservations/{reservationId}/cancel:
+    post:
+      operationId: cancelReservation
+      summary: 본인 예약 취소
+      tags:
+      - 예약
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '503':
+          $ref: '#/components/responses/503'
+      description: 소유권 먼저 확인, 타인/없는 예약 404. 이미 CANCELLED면 200, 그 외 시작 이후 409. 룸 잠금
+        규약 준수.
+      parameters:
+      - name: reservationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - *id001
+  /api/admin/rooms:
+    get:
+      operationId: listAdminRooms
+      summary: 비활성 포함 룸 목록
+      tags:
+      - 운영자
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomPage'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+      description: ADMIN 역할 필수.
+      parameters:
+      - *id002
+      - *id003
+    post:
+      operationId: createRoom
+      summary: 룸 등록
+      tags:
+      - 운영자
+      security:
+      - SessionCookie: []
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+      description: ADMIN 역할 필수.
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomWriteRequest'
+  /api/admin/rooms/{roomId}:
+    put:
+      operationId: updateRoom
+      summary: 룸 전체 수정·활성 상태 변경
+      tags:
+      - 운영자
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '503':
+          $ref: '#/components/responses/503'
+      description: ADMIN 역할 필수. 룸 잠금, 기존 예약 보존. 종료하지 않은 ACTIVE 예약 인원 미만으로 정원 축소 시
+        409.
+      parameters:
+      - name: roomId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomWriteRequest'
+  /api/admin/reservations:
+    get:
+      operationId: listAdminReservations
+      summary: 전체 예약 현황
+      tags:
+      - 운영자
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationPage'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+      description: ADMIN 역할 필수. startsAt DESC/id DESC. 필터는 AND. 날짜 미지정 시 전체 기간. 이메일·암호는
+        응답하지 않음.
+      parameters:
+      - *id002
+      - *id003
+      - name: date
+        in: query
+        required: false
+        schema: *id004
+        description: '선택일과 겹치는 예약: startsAt < 다음날 00시 AND endsAt > 선택일 00시 (서울)'
+      - name: roomId
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - ACTIVE
+          - CANCELLED
+  /api/admin/rooms/{roomId}/closures:
+    get:
+      operationId: listClosures
+      summary: 운영 제한 이력
+      tags:
+      - 운영자
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClosurePage'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+      description: ADMIN 역할 필수. 활성/해제 모두 조회. startsAt ASC/id ASC.
+      parameters:
+      - name: roomId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - *id002
+      - *id003
+    post:
+      operationId: createClosure
+      summary: 운영 제한 등록
+      tags:
+      - 운영자
+      security:
+      - SessionCookie: []
+      responses:
+        '201':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Closure'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '503':
+          $ref: '#/components/responses/503'
+      description: ADMIN 역할 필수. 룸 잠금. 서울 당일~29일 뒤, 미래 시작/종료·30분 경계·영업시간 내. 예약 최대 4시간
+        제한은 적용하지 않음. 활성 예약/제한 겹침은 409.
+      parameters:
+      - name: roomId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClosureCreateRequest'
+  /api/admin/rooms/{roomId}/closures/{closureId}/deactivate:
+    post:
+      operationId: deactivateClosure
+      summary: 운영 제한 해제
+      tags:
+      - 운영자
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Closure'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '503':
+          $ref: '#/components/responses/503'
+      description: ADMIN 역할 필수. 룸 잠금. roomId와 제한 소속 불일치는 404. 기록 보존, 반복 해제 200. 진행
+        중·지난 제한도 해제 가능.
+      parameters:
+      - name: roomId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: closureId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - *id001
+components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: Spring 세션 쿠키 제안. 변경 요청은 별도 X-CSRF-TOKEN 필수.
+  schemas:
+    Id:
+      type: string
+      pattern: ^[1-9][0-9]*$
+      example: '1'
+    Member:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - email
+      - name
+      - role
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        role:
+          type: string
+          enum:
+          - USER
+          - ADMIN
+    SignupRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      - name
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        password:
+          type: string
+          minLength: 12
+          maxLength: 64
+          writeOnly: true
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 64
+          writeOnly: true
+    CsrfToken:
+      type: object
+      additionalProperties: false
+      required:
+      - headerName
+      - token
+      properties:
+        headerName:
+          type: string
+          enum:
+          - X-CSRF-TOKEN
+        token:
+          type: string
+    RoomWriteRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - description
+      - capacity
+      - active
+      properties:
+        name: &id005
+          type: string
+          minLength: 1
+          maxLength: 100
+        description: &id006
+          type: string
+          maxLength: 1000
+        capacity: &id007
+          type: integer
+          minimum: 1
+          maximum: 100
+        active: &id008
+          type: boolean
+    Room:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - description
+      - capacity
+      - active
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name: *id005
+        description: *id006
+        capacity: *id007
+        active: *id008
+    Slot:
+      type: object
+      additionalProperties: false
+      required:
+      - startsAt
+      - endsAt
+      properties:
+        startsAt: &id009
+          type: string
+          format: date-time
+          example: '2027-01-05T10:00:00+09:00'
+        endsAt: *id009
+    Availability:
+      type: object
+      additionalProperties: false
+      required:
+      - roomId
+      - date
+      - timezone
+      - slots
+      properties:
+        roomId:
+          $ref: '#/components/schemas/Id'
+        date: *id004
+        timezone:
+          type: string
+          enum:
+          - Asia/Seoul
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'
+    ReservationCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - roomId
+      - startsAt
+      - endsAt
+      - attendees
+      properties:
+        roomId:
+          $ref: '#/components/schemas/Id'
+        startsAt: *id009
+        endsAt: *id009
+        attendees:
+          type: integer
+          minimum: 1
+          maximum: 100
+    Reservation:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - roomId
+      - roomName
+      - memberId
+      - startsAt
+      - endsAt
+      - attendees
+      - status
+      - cancelledAt
+      - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        roomId:
+          $ref: '#/components/schemas/Id'
+        memberId:
+          $ref: '#/components/schemas/Id'
+        startsAt: *id009
+        endsAt: *id009
+        attendees:
+          type: integer
+          minimum: 1
+          maximum: 100
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - CANCELLED
+        cancelledAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt: *id009
+        roomName:
+          type: string
+          description: 현재 룸 이름. 비활성 룸도 표시하며 예약 당시 이름 스냅샷은 아님.
+    ClosureCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - startsAt
+      - endsAt
+      - reason
+      properties:
+        startsAt: *id009
+        endsAt: *id009
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+    Closure:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - roomId
+      - startsAt
+      - endsAt
+      - reason
+      - active
+      - createdAt
+      - deactivatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        roomId:
+          $ref: '#/components/schemas/Id'
+        startsAt: *id009
+        endsAt: *id009
+        reason:
+          type: string
+        active:
+          type: boolean
+        createdAt: *id009
+        deactivatedAt:
+          type: string
+          format: date-time
+          nullable: true
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - fieldErrors
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - field
+            - message
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    RoomPage:
+      type: object
+      additionalProperties: false
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Room'
+        page:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+    ReservationPage:
+      type: object
+      additionalProperties: false
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reservation'
+        page:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+    ClosurePage:
+      type: object
+      additionalProperties: false
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Closure'
+        page:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+  responses:
+    '400':
+      description: 입력 검증 실패
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '401':
+      description: 세션 미인증
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '403':
+      description: 권한 부족 또는 CSRF 토큰 불일치
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '404':
+      description: 없는 리소스 또는 타인 예약
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '409':
+      description: 상태·예약·제한 겹침 충돌
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '503':
+      description: 잠금 타임아웃 등 일시적 처리 불가
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
