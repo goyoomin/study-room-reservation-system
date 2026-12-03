@@ -1,5 +1,5 @@
 # StudyRoom — A01 데이터 모델·무결성 계약
-송원진 제공 결정안 반영 / 공동 승인 대기. 아래 SQL은 **설계 예시**이며 Flyway 파일 생성·DB 적용은 하지 않았다.
+A01 결정안 반영 / 네 세부안 양측 동의 전달, 최종 문서 PR 리뷰 대기. 아래 SQL은 **설계 예시**이며 Flyway 파일 생성·DB 적용은 하지 않았다.
 [요구사항](requirements.md) · [API](api.yaml) · [설계 결정](decisions.md).
 
 ## Mermaid ERD
@@ -82,8 +82,8 @@ erDiagram
 | closures | room_id/created_by FK; start_at/end_at; reason VARCHAR(200) 길이1~200; status VARCHAR(20) ACTIVE/RELEASED; created_at/updated_at; released_at/released_by FK는 NULL 가능 |
 | audit_logs | actor_id FK는 최초 SYSTEM 작업만 NULL 가능; actor_type VARCHAR(20) MEMBER/SYSTEM; action VARCHAR(50); resource_type VARCHAR(30); resource_id BIGINT; occurred_at; changes JSONB (민감정보 제외) |
 
-members의 추가 `security_version BIGINT NOT NULL DEFAULT 0 CHECK >=0`는 원문 필드 외 **최소 보완안(D08)**.
-역할 변경 명령과 웹 서버의 세션 철회를 일관되게 연결한다. A01 공동 검토 대상임을 명시한다.
+members의 추가 `security_version BIGINT NOT NULL DEFAULT 0 CHECK >=0`는 원문 필드 외 양측 동의가 전달된 **세부 설계(D08)**.
+역할 변경 명령과 웹 서버의 세션 철회를 일관되게 연결한다. 고유민이 양측 동의를 전달했다.
 이메일은 CHECK(email=lower(btrim(email)))와 UNIQUE로 정규화를 강제한다.
 룸 이름은 UNIQUE INDEX ON rooms(lower(btrim(name)))를 사용한다. 비활성 룸도 이름을 재사용하지 않는다.
 따라서 trim/영문 대소문자 차이로 중복 등록·수정하면 409 ROOM_NAME_DUPLICATED.
