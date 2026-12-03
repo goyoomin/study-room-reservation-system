@@ -1,0 +1,40 @@
+name: A01 문서 검증
+
+on:
+  pull_request:
+    branches: [dev, main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  a01-docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: 문서 검증 의존성 설치
+        run: python -m pip install -r scripts/requirements-docs.txt
+      - name: OpenAPI·요청 계약·문서 링크 검증
+        run: python scripts/validate_docs.py
+      - name: PR 경로 규칙 회귀 검증
+        run: python -m unittest discover -s scripts/tests -v
+
+  source-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: 실제 PR 출발·대상·저장소 검사
+        run: python scripts/check_pr_source.py "$GITHUB_EVENT_PATH"
