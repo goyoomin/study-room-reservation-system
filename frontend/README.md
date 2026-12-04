@@ -13,6 +13,8 @@ npm run dev
 
 접속할 때 호스트가 허용되지 않는다는 오류가 나오면 `.env.local`에 `DEV_ALLOWED_HOST=학교-주피터랩-도메인`을 설정하고 서버를 다시 시작합니다. 도메인만 입력하고 `https://`, 경로, 포트는 넣지 않습니다. 이 설정은 Git에 포함되지 않습니다.
 
+`npm run build` 후 `npm run preview`는 빌드 결과를 일반 로컬 환경에서 확인하기 위한 기능입니다. 현재 JupyterHub 프록시를 통한 preview는 지원하지 않습니다. 주피터랩에서 확인할 때는 위의 `npm run dev` 경로를 사용합니다.
+
 ## 검사
 
 ```sh

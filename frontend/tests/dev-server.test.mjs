@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { createServer as createHttpServer, get } from 'node:http'
+import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
-import { createServer as createViteServer } from 'vite'
+import { build, createServer as createViteServer, preview } from 'vite'
 
 const base = '/jupyter/user/test/proxy/absolute/5173/'
 const environmentKeys = ['JUPYTERHUB_SERVICE_PREFIX', 'DEV_API_PROXY_TARGET', 'DEV_ALLOWED_HOST']
@@ -72,4 +74,32 @@ test('기본 화면과 없는 경로 안내가 하위 기본 경로에서 렌더
   )
   assert.match(render(''), /스터디룸 예약 및 운영 관리 서비스/)
   assert.match(render('missing'), /페이지를 찾을 수 없습니다/)
+})
+
+test('주피터 환경 변수가 있어도 일반 로컬 preview에서 빌드 자산을 읽는다', async () => {
+  const tempRoot = join(process.cwd(), 'node_modules', '.tmp')
+  await mkdir(tempRoot, { recursive: true })
+  const outDir = await mkdtemp(join(tempRoot, 'studyroom-preview-'))
+  let previewServer
+  try {
+    await build({ configFile: './vite.config.ts', logLevel: 'silent', build: { outDir, emptyOutDir: true } })
+    previewServer = await preview({
+      configFile: './vite.config.ts',
+      logLevel: 'silent',
+      build: { outDir },
+      preview: { host: '127.0.0.1', port: 0, strictPort: false },
+    })
+    const previewOrigin = `http://127.0.0.1:${previewServer.httpServer.address().port}`
+    const response = await fetch(`${previewOrigin}/`)
+    assert.equal(response.status, 200)
+    const html = await response.text()
+    const script = html.match(/src="(\/assets\/[^\"]+\.js)"/)
+    assert.ok(script, '일반 로컬 경로의 빌드 스크립트가 필요합니다')
+    const scriptResponse = await fetch(previewOrigin + script[1])
+    assert.equal(scriptResponse.status, 200)
+    assert.match(scriptResponse.headers.get('content-type') ?? '', /javascript/)
+  } finally {
+    if (previewServer) await new Promise((resolve, reject) => previewServer.httpServer.close((error) => error ? reject(error) : resolve()))
+    await rm(outDir, { recursive: true, force: true })
+  }
 })
