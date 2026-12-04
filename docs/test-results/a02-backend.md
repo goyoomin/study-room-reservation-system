@@ -1,8 +1,8 @@
 # A02 원진 담당 — 서버·DB 실행 골격 검증
 
 - 담당: 송원진
-- 검증 시각 UTC: 2026-12-04T06:04:38Z
-- 코드 기준 SHA: `b0df97ae837609d8fc7aef498d238446ad58f54a`
+- 검증 시각 UTC: 2026-12-04T06:11:18Z
+- 코드 기준 SHA: `e77b0ba11e253eb5137c03c85e1732f6cb6ce1a8`
 - 브랜치: `wonjin/feature-a02-backend-bootstrap` → PR 대상 `dev`
 - 환경: Linux ARM64, Java Temurin 21.0.13.1+2, Gradle Wrapper 9.9.3,
   Rootless Docker 29.6.2, Compose 5.2.0, PostgreSQL 17.12
@@ -15,10 +15,12 @@
 | DB 실행 | `docker compose config -q`, `docker compose up -d --wait db` | PASS, healthy |
 | 실제 DB | psql `SELECT version(); SELECT 1;` | PASS, PostgreSQL 17.12 / 1 |
 | 데이터 보존 | 검증용 행 생성 → `up --force-recreate --wait db` → 동일 행 조회 → 검증 테이블 제거 | PASS |
-| Java21 빌드·전체 테스트 | `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain` | PASS, 26개 성공 / 실패·오류·skip 0 |
+| Java21 빌드·전체 테스트 | `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain` | PASS, 29개 성공 / 실패·오류·skip 0 |
 | 기본 서버·보안 | BootstrapTest | PASS, 6개 |
-| DB 무결성·반복 migration | SchemaMigrationTest | PASS, 18개 |
+| DB 무결성·반복 migration | SchemaMigrationTest | PASS, 20개 |
 | Entity 검증·실제 읽기 | JpaMappingTest | PASS, 2개 |
+| 실제 기본 시간대 | RuntimeTimezoneTest: 서울 기본값에서 실제 main 실행 후 JVM·DB 세션 UTC 확인 | PASS, 1개 |
+| Compose 암호 검증 | `python3 backend/scripts/verify_compose.py` | PASS, 올바른 암호 healthy / 기존 볼륨의 틀린 암호 unhealthy, 임시 자원 정리 |
 | 실제 Compose DB 연결 | 실행 JAR의 GET `/api/v1/ops/health` | PASS, 200 / status UP |
 | 잘못된 DB 비밀번호 | 별도 프로세스에 잘못된 비밀번호 주입 | PASS, 정상 상태 응답 없이 기동 exit 1 |
 | DB 중단 구분 | BootstrapTest에서 실제 PostgreSQL 컨테이너 종료 후 health 조회 | PASS, 503 / status DOWN |
@@ -47,16 +49,20 @@
    Compose의 `postgres:17.12@sha256:…`와 동일한 다중 아키텍처 digest다.
 3. `/tmp` noexec 환경의 네이티브 라이브러리를 위해 테스트 임시 폴더를 프로젝트 build 아래로 지정했다.
 4. health에는 환경에 따라 probes groups가 추가될 수 있다. 필수 status와 민감정보 미노출을 검증하며 전체 JSON 동일성으로 판단하지 않는다.
-5. Gradle 10에서 제거될 기능에 관한 경고가 있다. 현재 고정한 9.9.3의 테스트·빌드는 성공했다.
+5. 독립 코드 리뷰에서 DB 준비 검사의 암호 누락, 호스트 시간대 상속, 룸 이름 저장 형식 문제를 발견했다.
+   세 문제를 각각 실패하는 검증으로 재현하고 수정한 뒤 전체 29개와 Compose 암호 검증을 통과했다.
+   V001은 보존하고 데이터 정리 V002·저장 형식 CHECK V003을 분리했으며 V001 데이터의 ID·정원 보존도 검증했다.
+6. Gradle 10에서 제거될 기능에 관한 경고가 있다. 현재 고정한 9.9.3의 테스트·빌드는 성공했다.
    다음 Gradle 메이저 업그레이드 시 플러그인 호환성을 다시 검증한다.
 
 ## 계획 조정과 공동 파일 영향
 
 - 기존 B1/B2 범위를 실행 골격·공통 스키마·CI의 별도 커밋으로 나눠 원진 개인 브랜치의 한 PR에 담았다.
   병합을 대신 수행하지 않고 후속 스키마·CI까지 함께 검토할 수 있도록 준비했다.
-- V001은 공통 초기 스키마로 선점했다. 이미 로컬에 적용했으므로 수정하지 않으며 이후 변경은 새 migration으로 처리한다.
+- V001~V003을 사용했다. 이미 적용된 V001의 파일 내용과 SHA-256은 최초 커밋과 일치하며 변경하지 않았다. 다음 번호는 V004부터 조율한다.
 - 루트 compose.yaml과 .env.example의 DB 설정을 추가했다. 유민의 프론트 프록시 연결 시 백엔드 주소는 8090을 사용한다.
 - 프론트 의존성·잠금 파일·라우터·UI·공통 API/ERD·기존 문서 워크플로는 건드리지 않았다.
+- 독립 내부 리뷰는 상대 팀원의 GitHub 승인을 대신하지 않는다. 원진 계정은 push 권한만 있고 admin/maintain 권한은 없다. dev 보호 활성은 확인했지만 required-status 세부 조회는 404여서 필수 backend-test 등록은 관리자 확인이 필요하다.
 - 리뷰·CI 성공·필수 검사 등록·상대 환경 재현은 각각 확인해야 한다. 관리자 우회나 main/dev 직접 push는 하지 않는다.
 
 ## 남은 검증·구현
