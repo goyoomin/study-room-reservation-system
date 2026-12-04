@@ -1,0 +1,68 @@
+# A02 원진 담당 — 서버·DB 실행 골격 검증
+
+- 담당: 송원진
+- 검증 시각 UTC: 2026-12-04T06:04:38Z
+- 코드 기준 SHA: `b0df97ae837609d8fc7aef498d238446ad58f54a`
+- 브랜치: `wonjin/feature-a02-backend-bootstrap` → PR 대상 `dev`
+- 환경: Linux ARM64, Java Temurin 21.0.13.1+2, Gradle Wrapper 9.9.3,
+  Rootless Docker 29.6.2, Compose 5.2.0, PostgreSQL 17.12
+- 범위: 원진 담당 backend·DB Compose·공통 migration·백엔드 CI. 프론트 구현과 공통 API/ERD는 변경하지 않았다.
+
+## 실행 증거
+
+| 요구사항 | 실행 명령·검증 | 결과 |
+|---|---|---|
+| DB 실행 | `docker compose config -q`, `docker compose up -d --wait db` | PASS, healthy |
+| 실제 DB | psql `SELECT version(); SELECT 1;` | PASS, PostgreSQL 17.12 / 1 |
+| 데이터 보존 | 검증용 행 생성 → `up --force-recreate --wait db` → 동일 행 조회 → 검증 테이블 제거 | PASS |
+| Java21 빌드·전체 테스트 | `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain` | PASS, 26개 성공 / 실패·오류·skip 0 |
+| 기본 서버·보안 | BootstrapTest | PASS, 6개 |
+| DB 무결성·반복 migration | SchemaMigrationTest | PASS, 18개 |
+| Entity 검증·실제 읽기 | JpaMappingTest | PASS, 2개 |
+| 실제 Compose DB 연결 | 실행 JAR의 GET `/api/v1/ops/health` | PASS, 200 / status UP |
+| 잘못된 DB 비밀번호 | 별도 프로세스에 잘못된 비밀번호 주입 | PASS, 정상 상태 응답 없이 기동 exit 1 |
+| DB 중단 구분 | BootstrapTest에서 실제 PostgreSQL 컨테이너 종료 후 health 조회 | PASS, 503 / status DOWN |
+| 기존 문서·계약 | `python3 scripts/validate_docs.py` | PASS, OpenAPI 20개 동작·167개 참조·16개 계약 예제 유지 |
+| 기존 PR 출발 규칙 | `python3 -m unittest discover -s scripts/tests -v` | PASS, 7개 |
+| Wrapper 무결성 | 공식 배포 ZIP·Wrapper JAR SHA-256 비교 | PASS |
+| CPU 아키텍처 | 고정한 PG manifest의 플랫폼 목록 확인 | PASS, linux/arm64·linux/amd64 포함 |
+| 실제 GitHub backend-test | PR 생성 후 확인 | PENDING, 로컬 통과를 원격 통과로 기록하지 않음 |
+| 고유민 환경 재현·승인 | 상대 팀원 수행 필요 | NOT RUN, 공동 A02 완료로 기록하지 않음 |
+
+## 테스트가 확인한 범위
+
+- 인증 전 API 차단, CSRF 없는 변경 거절, 비공개 운영·문서 경로 차단, 자동 개발 계정 미생성.
+- 안전한 인증·CSRF 오류 응답, 쿼리 문자열 제외 instance, traceId, no-store.
+- 회원·룸 정규화 및 고유성, 상태·정원·인원·시간 CHECK, 취소·해제 이력 일관성.
+- 실제 `[start,end)` GiST 제약으로 룸·회원 예약 중복과 룸 제한 중복 차단.
+- 인접 구간 허용, 시간대 오프셋이 다른 동일 시각 충돌, 취소·해제 후 재예약.
+- 참조된 회원·룸 삭제 거절, 실패 트랜잭션 롤백, 반복 migration의 기존 데이터 보존.
+- 다섯 Entity의 validate 기동 및 BIGINT·Instant·상태·JSONB의 실제 JPA 읽기.
+
+## 검증 중 발견하고 해결한 사항
+
+1. springdoc 3.2.1의 전이 의존성 때문에 MVC만 Boot 4.2.0으로 선택되어 기동 실패를 재현했다.
+   `enforcedPlatform`으로 합의된 Boot 4.1.3 BOM에 맞췄으며 이후 전체 테스트와 실행 JAR 기동이 통과했다.
+2. Testcontainers 이미지 이름 파서에는 tag와 digest를 함께 넘기지 않고 `postgres@sha256:…` 형태를 사용한다.
+   Compose의 `postgres:17.12@sha256:…`와 동일한 다중 아키텍처 digest다.
+3. `/tmp` noexec 환경의 네이티브 라이브러리를 위해 테스트 임시 폴더를 프로젝트 build 아래로 지정했다.
+4. health에는 환경에 따라 probes groups가 추가될 수 있다. 필수 status와 민감정보 미노출을 검증하며 전체 JSON 동일성으로 판단하지 않는다.
+5. Gradle 10에서 제거될 기능에 관한 경고가 있다. 현재 고정한 9.9.3의 테스트·빌드는 성공했다.
+   다음 Gradle 메이저 업그레이드 시 플러그인 호환성을 다시 검증한다.
+
+## 계획 조정과 공동 파일 영향
+
+- 기존 B1/B2 범위를 실행 골격·공통 스키마·CI의 별도 커밋으로 나눠 원진 개인 브랜치의 한 PR에 담았다.
+  병합을 대신 수행하지 않고 후속 스키마·CI까지 함께 검토할 수 있도록 준비했다.
+- V001은 공통 초기 스키마로 선점했다. 이미 로컬에 적용했으므로 수정하지 않으며 이후 변경은 새 migration으로 처리한다.
+- 루트 compose.yaml과 .env.example의 DB 설정을 추가했다. 유민의 프론트 프록시 연결 시 백엔드 주소는 8090을 사용한다.
+- 프론트 의존성·잠금 파일·라우터·UI·공통 API/ERD·기존 문서 워크플로는 건드리지 않았다.
+- 리뷰·CI 성공·필수 검사 등록·상대 환경 재현은 각각 확인해야 한다. 관리자 우회나 main/dev 직접 push는 하지 않는다.
+
+## 남은 검증·구현
+
+로그인·회원가입·예약·가용성·룸 관리 등의 제품 API와 화면 E2E는 아직 구현하지 않았다.
+예약/제한 두 테이블 간 충돌은 아직 앱의 ROOM 잠금 로직이 없어 이 migration만으로 보장되지 않는다.
+A07/A08/A10에서 공통 잠금 규약을 구현하고 실제 동시 요청·서로 다른 트랜잭션으로 검증해야 한다.
+springdoc 의존성은 기동했지만 문서 경로는 비공개·비활성 상태이며 동적 API 문서·Swagger UI 기능은 후속 검증 대상이다.
+운영 배포·운영 DB 변경·윈도우 서버 실행 검사는 수행하지 않았다.
