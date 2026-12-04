@@ -8,6 +8,7 @@ spring:
     hikari:
       connection-timeout: 2000
       validation-timeout: 1000
+      connection-init-sql: SET TIME ZONE 'UTC'
   jpa:
     open-in-view: false
     hibernate:

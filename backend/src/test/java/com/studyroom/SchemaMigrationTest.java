@@ -69,7 +69,41 @@ class SchemaMigrationTest {
     void rejectsNormalizedRoomNameDuplication() throws Exception {
         fixtures();
         failure("23505", "rooms_normalized_name_unique",
-                "INSERT INTO rooms(name,location,capacity,status) VALUES ('  room a  ','1층',4,'ACTIVE')");
+                "INSERT INTO rooms(name,location,capacity,status) VALUES ('room a','1층',4,'ACTIVE')");
+    }
+
+    @Test
+    void rejectsFirstRoomNameWithSurroundingSpaces() throws Exception {
+        failure("23514", "rooms_name_trimmed_check",
+                "INSERT INTO rooms(name,location,capacity,status) VALUES ('  New room  ','1층',4,'ACTIVE')");
+    }
+
+    @Test
+    void upgradesV001RoomNameWithoutChangingIdentityOrCapacity() throws Exception {
+        String name = "upgrade_" + java.util.UUID.randomUUID().toString().replace("-", "");
+        try (var admin = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             var statement = admin.createStatement()) {
+            statement.execute("CREATE DATABASE " + name);
+        }
+        String url = POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/" + name);
+        Flyway.configure().dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword()).target("001").load().migrate();
+        try (var old = DriverManager.getConnection(url, POSTGRES.getUsername(), POSTGRES.getPassword());
+             var statement = old.createStatement()) {
+            long originalId;
+            try (var inserted = statement.executeQuery("INSERT INTO rooms(name,location,capacity,status) "
+                    + "VALUES ('  Legacy room  ','1층',4,'ACTIVE') RETURNING id")) {
+                inserted.next(); originalId = inserted.getLong(1);
+            }
+            assertThat(Flyway.configure().dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword())
+                    .load().migrate().migrationsExecuted).isEqualTo(2);
+            try (var row = statement.executeQuery("SELECT id,name,capacity FROM rooms")) {
+                assertThat(row.next()).isTrue();
+                assertThat(row.getLong("id")).isEqualTo(originalId);
+                assertThat(row.getString("name")).isEqualTo("Legacy room");
+                assertThat(row.getInt("capacity")).isEqualTo(4);
+                assertThat(row.next()).isFalse();
+            }
+        }
     }
 
     @Test

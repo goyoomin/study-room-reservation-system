@@ -27,3 +27,5 @@ jobs:
       - name: 실제 PostgreSQL 테스트와 실행 JAR 빌드
         working-directory: backend
         run: ./gradlew clean test bootJar --no-daemon --console plain
+      - name: 격리된 Compose DB의 자격증명 검사
+        run: python3 backend/scripts/verify_compose.py

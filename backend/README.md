@@ -7,13 +7,15 @@ Java 21과 Docker Compose가 필요합니다. 저장소 루트에서 `.env.examp
 
 ```sh
 docker compose up -d --wait db
-docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT version(); SELECT 1;"'
+docker compose exec db sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -w -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT version(); SELECT 1;"'
 docker compose stop db
 docker compose start db
 ```
 
 DB 포트 기본값은 `127.0.0.1:5432`입니다. 다른 작업과 충돌하면 `.env`의 `DB_PORT`를 변경합니다.
 DB 내용은 이름 있는 Docker 볼륨에 보관하므로 컨테이너 재생성 후에도 유지됩니다.
+준비 검사는 TCP 서비스 주소로 실제 암호 인증 후 SELECT 1을 수행합니다. 기존 볼륨의 비밀번호는
+`.env`만 수정해도 자동 변경되지 않습니다. 이 경우 unhealthy를 확인하고 DB 내부 계정 암호와 환경값을 일치시킵니다.
 `docker compose down`은 컨테이너·네트워크를 제거하고 볼륨을 보존합니다.
 `docker compose down -v`는 DB 데이터를 삭제하므로 평상시 정지 명령으로 사용하지 않습니다.
 
@@ -37,10 +39,11 @@ cd backend
 
 ```sh
 curl --fail http://127.0.0.1:8090/api/v1/ops/health
+cd backend
 ./gradlew clean test bootJar
 ```
 
-정상 상태는 `200 {"status":"UP"}`, DB 장애는 `503 {"status":"DOWN"}`입니다.
+정상은 HTTP 200과 `status=UP`, DB 장애는 HTTP 503과 `status=DOWN`으로 판단합니다. 환경에 따라 groups 같은 추가 필드가 있을 수 있습니다.
 DB 주소·자격증명·스택 등 상세 상태는 공개하지 않습니다. 접속 비밀번호가 잘못되면 Flyway/JPA
 초기화에서 기동에 실패해야 하며, DB 없는 서버를 정상이라고 기록하지 않습니다.
 `/api/v1/ops/health`는 제품 API와 별개인 A02 운영 상태 경로입니다. 현재 제품 API 구현은 없습니다.
@@ -79,7 +82,8 @@ Rootless Docker의 접속·호스트·socket override 값은 실행 환경에서
 
 `V001__core_schema.sql`은 회원·룸·예약·제한·감사 로그를 만들며 개발용 계정이나 예약 데이터를 넣지 않습니다.
 이미 적용한 migration은 수정하지 않고 다음 번호의 파일로 변경합니다. 현재 V001을 선점했으며,
-다음 migration 번호는 송원진과 조율합니다. Flyway clean은 비활성화했고, JPA는 스키마를 생성하지 않고 validate합니다.
+V002는 기존 룸 이름의 앞뒤 공백 정리, V003은 정리된 저장 형식의 CHECK입니다.
+다음 migration은 V004부터 송원진과 조율합니다. Flyway clean은 비활성화했고, JPA는 스키마를 생성하지 않고 validate합니다.
 최초 로컬 개발 DB에서는 extension을 만들 수 있는 계정을 사용합니다. 운영 계정의 권한 분리는 A12에서 정합니다.
 
 예약의 동일 룸·동일 회원 중복 및 제한의 동일 룸 중복은 ACTIVE 행에 대한 `[start,end)` GiST 배타 제약으로 방어합니다.
@@ -106,6 +110,9 @@ A07/A08/A10 및 룸 상태·정원 변경은 반드시 다음 공통 규약을 �
 상대 승인과 함께 관리자가 실제 backend-test 실행을 확인한 후 필수 검사로 등록해야 합니다.
 이 PR은 기존 a01-docs/source-policy와 프론트 워크플로를 수정하지 않습니다.
 
-테스트는 실제 PostgreSQL에서 스키마 적용·반복 migration·정규화·FK·CHECK·GiST 충돌·롤백·JPA 읽기와
+`python3 backend/scripts/verify_compose.py`는 저장소 루트에서 실행합니다. 무작위 이름의 별도 프로젝트·볼륨으로
+정상 암호와 기존 볼륨의 잘못된 암호를 구분하고 해당 검증 자원만 삭제합니다. 개발용 DB는 건드리지 않습니다.
+
+테스트는 실제 PostgreSQL에서 스키마 적용·반복 migration·V001 데이터 업그레이드·정규화·FK·CHECK·GiST 충돌·롤백·JPA 읽기와
 health 정상/DB 장애·보안 오류 응답을 확인합니다. 회원가입·로그인·예약 생성/취소 API·사용자 화면 E2E는 아직 미구현입니다.
 자세한 설계는 기존 docs의 요구사항·ERD·공통 잠금 규약을 따릅니다.
