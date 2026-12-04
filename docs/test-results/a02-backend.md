@@ -28,7 +28,8 @@
 | 기존 PR 출발 규칙 | `python3 -m unittest discover -s scripts/tests -v` | PASS, 7개 |
 | Wrapper 무결성 | 공식 배포 ZIP·Wrapper JAR SHA-256 비교 | PASS |
 | CPU 아키텍처 | 고정한 PG manifest의 플랫폼 목록 확인 | PASS, linux/arm64·linux/amd64 포함 |
-| 실제 GitHub backend-test | PR 생성 후 확인 | PENDING, 로컬 통과를 원격 통과로 기록하지 않음 |
+| 실제 GitHub backend-test | [실행 47279729217](https://github.com/goyoomin/study-room-reservation-system/actions/runs/47279729217), head `862b300` | PASS, 실제 Gradle 테스트·JAR 빌드·Compose 암호 검증 모두 성공 |
+| 프론트 프록시 연결 | 실행 중인 검토용 Vite → 서버8090 → PostgreSQL | PASS, API health 200/UP; 화면 사용자 흐름 검증과 구분 |
 | 고유민 환경 재현·승인 | 상대 팀원 수행 필요 | NOT RUN, 공동 A02 완료로 기록하지 않음 |
 
 ## 테스트가 확인한 범위
@@ -72,3 +73,5 @@
 A07/A08/A10에서 공통 잠금 규약을 구현하고 실제 동시 요청·서로 다른 트랜잭션으로 검증해야 한다.
 springdoc 의존성은 기동했지만 문서 경로는 비공개·비활성 상태이며 동적 API 문서·Swagger UI 기능은 후속 검증 대상이다.
 운영 배포·운영 DB 변경·윈도우 서버 실행 검사는 수행하지 않았다.
+
+후속 CI 기록: 위 원격 실행과 PR #6의 a01-docs/source-policy가 모두 성공했음을 확인한 후 이 기록을 갱신했다. 문서 갱신 커밋의 CI 결과는 PR Checks에서 별도로 확인한다. 서버는 서울 시간대를 입력한 실제 JAR로 재기동해 200/UP과 UTC 로그를 재확인했으며, 다른 프로세스의 잘못된 암호 기동은 exit 1이었다.
