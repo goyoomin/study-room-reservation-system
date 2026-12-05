@@ -1,28 +1,20 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, Route, Routes } from 'react-router'
-
-function HomePage() {
-  return (
-    <main>
-      <h1>StudyRoom</h1>
-      <p>스터디룸 예약 및 운영 관리 서비스</p>
-    </main>
-  )
-}
+import { RoomDetailPage } from '../features/rooms/RoomDetailPage'
+import { RoomListPage } from '../features/rooms/RoomListPage'
 
 function NotFoundPage() {
-  return (
-    <main>
-      <h1>페이지를 찾을 수 없습니다</h1>
-      <Link to="/">처음으로 돌아가기</Link>
-    </main>
-  )
+  return <main className="shell"><h1>페이지를 찾을 수 없습니다</h1><Link to="/">처음으로 돌아가기</Link></main>
 }
 
 export function App() {
-  return (
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } }))
+  return <QueryClientProvider client={client}>
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      <Route path="/" element={<RoomListPage />} />
+      <Route path="/rooms/:roomId" element={<RoomDetailPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
-  )
+  </QueryClientProvider>
 }
