@@ -1,0 +1,34 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link, useParams } from 'react-router'
+import { fetchRoom, isValidRoomId, RoomApiError } from './api'
+
+export function RoomDetailPage() {
+  const { roomId } = useParams()
+  const valid = isValidRoomId(roomId)
+  const room = useQuery({
+    queryKey: ['room', roomId],
+    queryFn: ({ signal }) => fetchRoom(roomId!, signal),
+    enabled: valid,
+  })
+
+  return (
+    <main className="shell">
+      <Link className="back-link" to="/">← 목록으로</Link>
+      {!valid && <div role="alert"><h1>올바르지 않은 스터디룸 주소입니다</h1><p>목록에서 공간을 다시 선택해 주세요.</p></div>}
+      {valid && room.isPending && <p role="status">스터디룸을 불러오는 중입니다.</p>}
+      {valid && room.isError && (room.error instanceof RoomApiError && room.error.status === 404
+        ? <div role="alert"><h1>스터디룸을 찾을 수 없습니다</h1><p>삭제되었거나 이용할 수 없는 공간입니다.</p></div>
+        : <div role="alert"><h1>정보를 불러오지 못했습니다</h1><button onClick={() => void room.refetch()}>다시 시도</button></div>)}
+      {valid && room.isSuccess && <article>
+        <p className="eyebrow">STUDYROOM</p>
+        <h1>{room.data.name}</h1>
+        <dl className="details">
+          <div><dt>위치</dt><dd>{room.data.location}</dd></div>
+          <div><dt>수용 인원</dt><dd>최대 {room.data.capacity}명</dd></div>
+          <div><dt>이용 시간</dt><dd>{room.data.bookingPolicy.businessOpen} – {room.data.bookingPolicy.businessClose}</dd></div>
+        </dl>
+        {room.data.description && <section aria-labelledby="description-heading"><h2 id="description-heading">공간 소개</h2><p className="description">{room.data.description}</p></section>}
+      </article>}
+    </main>
+  )
+}
