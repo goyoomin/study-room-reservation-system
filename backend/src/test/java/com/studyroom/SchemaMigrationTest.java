@@ -3,6 +3,7 @@ package com.studyroom;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import com.studyroom.common.text.TextNormalizer;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -79,6 +80,53 @@ class SchemaMigrationTest {
     }
 
     @Test
+    void rejectsTabWrappedRoomNameAndEmail() throws Exception {
+        fixtures();
+        failure("23514", "rooms_name_trimmed_check",
+                "INSERT INTO rooms(name,location,capacity,status) VALUES (?,'1층',4,'ACTIVE')", "\tRoom A\t");
+        failure("23514", "members_email_normalized",
+                "INSERT INTO members(email,password_hash,name,role) VALUES (?,'fake-hash','가상회원','USER')",
+                "\tone@example.test\t");
+    }
+
+    @Test
+    void rejectsWhitespaceOnlyRequiredTextAcrossFullWhitespaceSet() throws Exception {
+        var fixture = fixtures();
+        for (int codePoint : whitespaceCodePoints()) {
+            String space = Character.toString(codePoint).repeat(2);
+            failure("23514", "rooms_name_check", "UPDATE rooms SET name=? WHERE id=?", space, fixture.room());
+            failure("23514", "rooms_location_check", "UPDATE rooms SET location=? WHERE id=?", space, fixture.room());
+            failure("23514", "members_name_check", "UPDATE members SET name=? WHERE id=?", space, fixture.one());
+            failure("23514", "members_email_normalized", "UPDATE members SET email=? WHERE id=?", space, fixture.one());
+            long closure = closure(fixture.room(), fixture.admin(), "10:00", "11:00");
+            failure("23514", "closures_reason_check", "UPDATE closures SET reason=? WHERE id=?", space, closure);
+            execute("DELETE FROM closures WHERE id=?", closure);
+        }
+    }
+
+    @Test
+    void javaAndPostgresUseSameExplicitWhitespacePolicy() throws Exception {
+        for (int codePoint : whitespaceCodePoints()) {
+            String space = Character.toString(codePoint);
+            String input = space + "Room\t가" + space;
+            try (var statement = connection.prepareStatement("SELECT studyroom_trim_whitespace(?)")) {
+                statement.setString(1, input);
+                try (var result = statement.executeQuery()) {
+                    result.next();
+                    assertThat(result.getString(1)).as("U+%04X", codePoint).isEqualTo("Room\t가")
+                            .isEqualTo(TextNormalizer.trimBoundaryWhitespace(input));
+                }
+            }
+        }
+    }
+
+    private int[] whitespaceCodePoints() {
+        return new int[]{9, 10, 11, 12, 13, 32, 133, 160, 5760,
+                8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202,
+                8232, 8233, 8239, 8287, 12288};
+    }
+
+    @Test
     void upgradesV001RoomNameWithoutChangingIdentityOrCapacity() throws Exception {
         String name = "upgrade_" + java.util.UUID.randomUUID().toString().replace("-", "");
         try (var admin = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
@@ -95,7 +143,7 @@ class SchemaMigrationTest {
                 inserted.next(); originalId = inserted.getLong(1);
             }
             assertThat(Flyway.configure().dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword())
-                    .load().migrate().migrationsExecuted).isEqualTo(2);
+                    .load().migrate().migrationsExecuted).isEqualTo(3);
             try (var row = statement.executeQuery("SELECT id,name,capacity FROM rooms")) {
                 assertThat(row.next()).isTrue();
                 assertThat(row.getLong("id")).isEqualTo(originalId);
