@@ -9,6 +9,25 @@ info:
 servers:
 - url: http://localhost:8080
   description: A02 이후 개발 예시 주소, 현재 서버 미기동
+x-boundary-whitespace-policy:
+  description: A02 PR6 공백 처리 보완안. 경계 제거 후 형식·길이·중복을 검증하며 입력 API는 후속 기능에서 구현한다.
+  property: Unicode 17.0 White_Space
+  codePointCount: 25
+  ranges:
+  - U+0009..U+000D
+  - U+0020
+  - U+0085
+  - U+00A0
+  - U+1680
+  - U+2000..U+200A
+  - U+2028
+  - U+2029
+  - U+202F
+  - U+205F
+  - U+3000
+  canonicalStorage: 이메일은 경계 제거 후 기존 소문자화, 룸 이름은 경계 제거 후 저장.
+  nonBlankChecks: 회원 이름·룸 위치·제한 사유는 같은 경계 공백을 제거한 내용의 길이를 검사한다.
+  preserved: 내부 공백·비밀번호·비밀번호 확인·해시·설명을 일괄 변환하지 않는다. U+200B·U+FEFF는 집합 밖이다.
 x-error-codes:
   VALIDATION_ERROR:
     httpStatus: 400

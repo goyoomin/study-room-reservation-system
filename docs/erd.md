@@ -84,9 +84,12 @@ erDiagram
 
 members의 추가 `security_version BIGINT NOT NULL DEFAULT 0 CHECK >=0`는 원문 필드 외 양측 동의가 전달된 **세부 설계(D08)**.
 역할 변경 명령과 웹 서버의 세션 철회를 일관되게 연결한다. 고유민이 양측 동의를 전달했다.
-이메일은 CHECK(email=lower(btrim(email)))와 UNIQUE로 정규화를 강제한다.
-룸 이름은 UNIQUE INDEX ON rooms(lower(btrim(name)))를 사용한다. 비활성 룸도 이름을 재사용하지 않는다.
+이메일은 CHECK(email=lower(studyroom_trim_whitespace(email)))와 UNIQUE로 정규화를 강제한다.
+룸 이름은 UNIQUE INDEX ON rooms(lower(studyroom_trim_whitespace(name)))와 경계 공백 없는 저장값 CHECK를 사용한다.
+비활성 룸도 이름을 재사용하지 않는다. 함수는 [요구사항의 경계 공백 기준](requirements.md#문자열-경계-공백) 25자만 처리한다.
 따라서 trim/영문 대소문자 차이로 중복 등록·수정하면 409 ROOM_NAME_DUPLICATED.
+이것은 A02 V004의 보완 기준이며 V001~V003의 btrim 기반 원본 파일은 수정하지 않는다.
+회원 이름·룸 위치·제한 사유의 최소 길이도 같은 함수로 공백만 있는 값을 거절한다.
 
 ## CHECK·FK·상태 불변식
 - start_at < end_at, 문자열 길이·유효 상태·양의 정원/인원 CHECK.
