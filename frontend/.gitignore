@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 브라우저 검증 결과
+test-results/
+playwright-report/

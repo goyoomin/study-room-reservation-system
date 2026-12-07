@@ -1,0 +1,107 @@
+"""새 임시 DB·서버·Vite만 사용하여 실제 브라우저 인증을 검증한다. 기존 dev DB/서버는 유지한다."""
+import os
+from pathlib import Path
+import secrets
+import signal
+import socket
+import subprocess
+import time
+import urllib.request
+import uuid
+
+ROOT = Path(__file__).resolve().parents[2]
+IMAGE = 'postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9'
+
+
+def free_port():
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        return listener.getsockname()[1]
+
+
+def run(args, **kwargs):
+    return subprocess.run(args, text=True, capture_output=True, timeout=90, check=True, **kwargs).stdout.strip()
+
+
+def wait_http(url, process):
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError('검증 서버가 종료되었습니다. build/tmp/auth-e2e 로그를 확인해 주세요.')
+        try:
+            with urllib.request.urlopen(url, timeout=2) as response:
+                if response.status == 200:
+                    return
+        except (OSError, TimeoutError):
+            pass
+        time.sleep(.2)
+    raise RuntimeError('검증 서버 준비 시간 초과')
+
+
+def main():
+    jar = ROOT / 'backend/build/libs/studyroom-backend-0.1.0.jar'
+    if not jar.exists():
+        raise RuntimeError('먼저 ./backend/gradlew -p backend bootJar를 실행해 주세요.')
+    name = 'studyroom-auth-e2e-' + uuid.uuid4().hex[:12]
+    env = {key: value for key, value in os.environ.items()
+           if not key.startswith(('SPRING_', 'SERVER_', 'DB_', 'STUDYROOM_', 'POSTGRES_', 'E2E_', 'DEV_'))
+           and key not in ('JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS', '_JAVA_OPTIONS', 'JAVA_OPTS')}
+    env['SPRING_CONFIG_LOCATION'] = 'classpath:/application.yml'
+    env.update(POSTGRES_USER='studyroom_e2e', POSTGRES_DB='studyroom_e2e', POSTGRES_PASSWORD=secrets.token_urlsafe(32))
+    logs = ROOT / 'backend/build/tmp/auth-e2e'
+    logs.mkdir(parents=True, exist_ok=True)
+    processes = []
+    handles = []
+    try:
+        run(['docker', 'run', '-d', '--name', name, '--label', 'studyroom.test=auth-e2e',
+             '-p', '127.0.0.1::5432', '-e', 'POSTGRES_USER', '-e', 'POSTGRES_DB', '-e', 'POSTGRES_PASSWORD', IMAGE, '-c', 'log_error_verbosity=terse', '-c', 'log_min_error_statement=panic', '-c', 'log_parameter_max_length_on_error=0'], env=env)
+        deadline = time.monotonic() + 30
+        while True:
+            ready = subprocess.run(['docker', 'exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', env['POSTGRES_USER']], capture_output=True, timeout=5)
+            if ready.returncode == 0:
+                break
+            if time.monotonic() >= deadline:
+                raise RuntimeError('임시 DB 준비 시간 초과')
+            time.sleep(.2)
+        db_port = run(['docker', 'port', name, '5432/tcp']).rsplit(':', 1)[1]
+        server_port, vite_port = free_port(), free_port()
+        while server_port == vite_port:
+            vite_port = free_port()
+        env.update(DB_HOST='127.0.0.1', DB_PORT=db_port, DB_NAME=env['POSTGRES_DB'], DB_USER=env['POSTGRES_USER'],
+                   DB_PASSWORD=env['POSTGRES_PASSWORD'], SERVER_PORT=str(server_port), SERVER_ADDRESS='127.0.0.1',
+                   SESSION_COOKIE_SECURE='false', E2E_JAR=str(jar),
+                   JUPYTERHUB_SERVICE_PREFIX='/jupyter/user/auth-e2e/',
+                   DEV_API_PROXY_TARGET=f'http://127.0.0.1:{server_port}')
+        prefix = '/jupyter/user/auth-e2e/proxy/absolute/5173/'
+        env['E2E_BASE_URL'] = f'http://127.0.0.1:{vite_port}{prefix}'
+        def start(args, cwd, label):
+            path = logs / (label + '.log')
+            handle = path.open('w'); path.chmod(0o600); handles.append(handle)
+            proc = subprocess.Popen(args, cwd=cwd, env=env, stdout=handle, stderr=subprocess.STDOUT, start_new_session=True)
+            processes.append(proc)
+            return proc
+        backend = start(['java', '-jar', str(jar)], ROOT, 'backend')
+        wait_http(f'http://127.0.0.1:{server_port}/api/v1/ops/health', backend)
+        frontend = start(['npm', 'exec', '--', 'vite', '--port', str(vite_port), '--strictPort'], ROOT / 'frontend', 'frontend')
+        wait_http(env['E2E_BASE_URL'], frontend)
+        print('격리된 PostgreSQL·실행 JAR·Jupyter 경로 Vite 준비 완료', flush=True)
+        tests = subprocess.Popen(['npm', 'run', 'test:e2e'], cwd=ROOT / 'frontend', env=env, start_new_session=True)
+        processes.append(tests)
+        if tests.wait(timeout=180) != 0:
+            raise RuntimeError('브라우저 검증 실패')
+    finally:
+        for process in reversed(processes):
+            if process.poll() is not None:
+                continue
+            os.killpg(process.pid, signal.SIGTERM)
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL); process.wait()
+        for handle in handles:
+            handle.close()
+        subprocess.run(['docker', 'rm', '-f', '-v', name], capture_output=True, timeout=20)
+
+
+if __name__ == '__main__':
+    main()

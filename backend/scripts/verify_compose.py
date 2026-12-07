@@ -37,6 +37,17 @@ def main():
             password(secrets.token_urlsafe(32))
             run("up", "-d", "--wait", "db")
             print("PASS: 올바른 자격증명으로 DB 준비", flush=True)
+            flags = run("exec", "-T", "db", "sh", "-c",
+                        'PGPASSWORD="$POSTGRES_PASSWORD" psql -w -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SHOW log_error_verbosity; SHOW log_min_error_statement; SHOW log_parameter_max_length_on_error"')
+            assert flags.splitlines() == ["terse", "panic", "0"], "DB 오류 로그는 행 값/SQL/바인드 값을 포함하지 않아야 함"
+            marker = "private-test-row-" + uuid.uuid4().hex
+            sql = "CREATE TEMP TABLE privacy_check(value text UNIQUE); INSERT INTO privacy_check VALUES ('" + marker + "'); INSERT INTO privacy_check VALUES ('" + marker + "');"
+            try:
+                run("exec", "-T", "db", "sh", "-c", 'PGPASSWORD="$POSTGRES_PASSWORD" psql -w -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "$1"', "sh", sql)
+                raise AssertionError("중복 데이터 오류가 재현되지 않음")
+            except subprocess.CalledProcessError:
+                assert marker not in run("logs", "--no-color", "db"), "DB 로그에 입력값 노출"
+            print("PASS: DB UNIQUE 오류 로그에 행 값·SQL 미노출", flush=True)
             password(secrets.token_urlsafe(32))
             run("up", "-d", "--force-recreate", "db")
             container = run("ps", "-q", "db")
