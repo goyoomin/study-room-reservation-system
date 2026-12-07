@@ -3,10 +3,14 @@
 React와 Spring Boot로 만드는 단일 시설의 스터디룸 예약 및 운영 관리 서비스.
 팀: 송원진 · 고유민.
 
-현재 **A01 공동 설계 결정안 반영 / 최종 문서 PR 리뷰 대기** 단계입니다.
-제품 코드·실행 골격은 아직 없으며 A02는 별도 진행합니다.
-Java21·Spring Boot4.1.x·React19·TypeScript·Node24·PostgreSQL17을 사용하기로 정했고
-실제 안정 패치·의존성 해석·빌드 검증과 고정은 A02에서 수행합니다.
+A02 프론트엔드·백엔드 실행 골격은 dev에 병합했습니다. 현재 A03 회원·세션 인증을 개인 브랜치에서
+구현·검증하고 PR 검토를 준비합니다. A04 룸 조회는 별도 PR에서 진행합니다.
+Java21·Spring Boot4.1.3·React19·TypeScript·Node24·PostgreSQL17을 사용하며 패치 버전과 의존성을 고정합니다.
+
+- [백엔드·DB 실행](backend/README.md)
+- [프론트엔드·Jupyter 실행](frontend/README.md)
+- [A03 인증·관리 명령](docs/a03-auth.md)
+- [A03 실제 검증 기록](docs/test-results/a03-auth.md)
 
 - [요구사항·예약 정책](docs/requirements.md)
 - [OpenAPI3.1 명세](docs/api.yaml)

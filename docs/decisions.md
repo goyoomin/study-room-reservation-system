@@ -97,3 +97,20 @@ A01 문서/PR경로 검사 CI 추가는 이번 리뷰 반영 범위다. A02 제�
 이미 적용한 V001~V003은 보존하고, V004는 기존 데이터에 문제가 있으면 트랜잭션을 롤백한다.
 정규화된 키가 충돌하는 계정/룸을 임의로 선택·병합/삭제하지 않는 쪽을 택했다. 기존 비정규 행이 있으면
 배포 전에 통제된 수정이 필요하지만, 원래 ID·참조·소유권을 자동으로 바꾸는 위험을 피한다.
+
+## D14 — A03 인증 구현 상세 (상대 검토 대기)
+
+A01의 서버 세션·CSRF·BCrypt·security_version 결정을 구현했다. 직접 JSON 로그인은
+세션 고정 방지/CSRF 폐기 전략을 호출하고 SecurityContextRepository에 명시적으로 저장한다.
+권한 버전은 CSRF 전에 검사해 별도 관리 JVM의 변경도 다음 요청에서401로 철회한다.
+서버 메모리 세션 목록 직접 삭제는 다른 프로세스에 닿지 않아 사용하지 않는다.
+
+이메일 최종 소문자화는 DB 함수로 통일한다. JS/Java Unicode lowercase와 DB collation이 달라질 수 있어
+폼은 경계 공백만 제거하고 DB canonical 결과를 API DTO로 받는다. 암호는 trim하지 않는다.
+실패 제한은 단일 프로세스·최대10,000키·만료 회수·같은 키만 잠그는 방식으로 구현했다.
+재시작/다중 서버 한계와 신뢰 프록시 실제 IP는 A12에서 다룬다.
+
+회원 정보가 UNIQUE 오류의 DETAIL/SQL에 남는 것을 실제 재현하여 JDBC/Compose 양쪽 로그를 제한했다.
+원래 운영 DB를 바꾸지 않고 임시 DB에서 검증했다. 새 migration이나 Redis는 추가하지 않았다.
+React Hook Form/Zod/TanStack Query와 Playwright는 기존 선택을 실제 연결했고 스택의 목적을 변경하지 않았다.
+[구현·명령·경계](a03-auth.md), [검증 결과](test-results/a03-auth.md), [공통 파일 영향](collaboration.md)을 확인한다.
