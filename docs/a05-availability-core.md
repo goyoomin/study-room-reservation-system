@@ -1,6 +1,6 @@
-# A05-1 예약 가능 시간 계산 코어
+# A05 가용성 서버 기반 — 시간 계산과 활성 점유 조회
 
-송원진 담당 A05의 첫 단계다. 이번 변경은 시간 계산 도메인과 테스트를 추가한다.
+송원진 담당 A05의 계산 코어(A05-1)와 활성 예약·제한 DB 조회(A05-2)를 구현한다.
 A04 PR#8 공통 정책/룸 조회 및 A03 PR#10 인증은 별도 검토 중이다. A05 전체 완료나 공개 API·화면 연결 완료로 표시하지 않는다.
 현재 기준은 dev5109f7d이며 미병합 PR의 코드를 가져오지 않는다.
 
@@ -26,7 +26,7 @@ Schedule은 입력 값 객체다. Spring 설정 bean이나 기본 운영 정책�
 4. 예약 또는 제한과 `slot.startAt < occupied.endAt && slot.endAt > occupied.startAt`이면 제외한다.
 5. 인접한 [start,end) 경계는 허용한다. 여러 날짜 제한·중복·순서·부분 겹침은 같은 기준으로 계산한다.
 
-하루 슬롯 수를 S, 활성 예약·제한 구간 수를 N이라 하면 계산량은 O(S×N)이다.
+하루 슬롯 수를 S, 활성 예약·제한 구간 수를 N이라 하면 계산량은 O(S×(N+1))이다.
 기본 정책은26개 슬롯이며 범위 병합/별도 슬롯 테이블/캐시를 도입하지 않는다.
 조회는 안내다. 이후 예약 생성은 최신 DB 상태와 공통 ROOM 잠금으로 다시 검증해야 한다.
 
@@ -51,18 +51,52 @@ var schedule = new AvailabilityCalculator.Schedule(
         bookingPolicy.bookingWindowDays());
 ```
 
+## 실제 PostgreSQL 점유 조회 (A05-2)
+
+`AvailabilityQueryRepository.findActiveRoomOccupancy(roomId, window)`는 읽기 전용 트랜잭션으로
+ACTIVE 룸의 존재를 확인하고, 같은 룸의 활성 예약과 제한 중 조회 구간과 겹치는 시간만 읽는다.
+예약/제한 SQL은 고정 문자열이며 roomId와 UTC OffsetDateTime을 파라미터로 바인딩한다.
+`start_at < window.endAt AND end_at > window.startAt`이므로 시작일이 다른 여러날 제한도 포함한다.
+경계만 맞닿으면 제외하고, 포함한 행의 시간 범위는 원래 값 그대로 전달한다.
+
+- `Optional.empty()`: 없는 룸과 INACTIVE 룸. 기존 예약/제한을 삭제하지 않는다.
+- 값이 있는 빈 `Snapshot`: 활성 룸이지만 해당 구간 점유가 없다. 아직 영업/now 규칙은 계산해야 한다.
+- `Snapshot.reservations()/closures()`: ACTIVE만 선택한 정렬·불변 TimeRange 목록.
+  CANCELLED/RELEASED/다른 룸을 제외하며 회원별로 결과를 바꾸지 않는다.
+- 결과에는 이름·이메일·비밀번호·사유·예약/회원 ID·Entity가 없다. Snapshot은 내부 결과이며 공개 응답은 계산된 슬롯이다.
+- DB 장애의 DataAccessException/TransactionException을 빈 목록으로 바꾸지 않는다. HTTP 연결 단계에서503으로 변환한다.
+
+현재 기본 READ COMMITTED에서는 세 SELECT가 완전히 같은 시점의 상태를 보장하지 않는다.
+조회 도중 운영 상태/점유가 바뀔 수 있으며, 결과는 안내다. 쓰기 잠금과 예약 성공 보장으로 해석하지 않는다.
+
+A04 공통 정책·Clock과 연결할 서비스에서는 입력 날짜/예약 가능 기간을 먼저 검증하고 다음 흐름을 사용한다.
+
+```java
+var dayWindow = new TimeRange(date.atStartOfDay(schedule.timezone()).toInstant(),
+        date.plusDays(1).atStartOfDay(schedule.timezone()).toInstant());
+var occupancy = repository.findActiveRoomOccupancy(roomId, dayWindow);
+var slots = occupancy.map(value -> calculator.calculate(date, serverNow, schedule,
+        value.reservations(), value.closures()));
+// empty는 이후 HTTP404로 매핑한다. Snapshot 자체를 API 응답으로 반환하지 않는다.
+```
+
+DB 저장 시각의 정밀도는 마이크로초이며 조회 바인딩/복원에서 오프셋을 명시한다.
+[PostgreSQL17 날짜/시간 자료형](https://www.postgresql.org/docs/17/datatype-datetime.html)의 해상도를 기준으로 한다.
+일반 TimeRange의 나노초 경계가 반올림되어 실제 교집합을 놓치지 않도록 조회 시작은 마이크로초 내림,
+종료는 올림으로 바인딩한다. 저장된 값은 마이크로초 격자이므로 정확한 [start,end) 교집합을 유지한다.
+실제 API의 조회 범위는 서울 날짜의 자정 경계로 만들어 전달할 예정이다.
+
 ## 후속 연결 책임
 
-- 룸의 ACTIVE 확인, 비활성/없는 룸404 ROOM_NOT_FOUND.
+- 조회 결과의 empty를 비활성/없는 룸404 ROOM_NOT_FOUND로 매핑.
 - 필수 date 형식 오류400 VALIDATION_ERROR, 날짜 범위 예외400 INVALID_RESERVATION_TIME 매핑.
-- 서울 날짜를 UTC 조회 구간으로 변환하고 해당 룸의 ACTIVE reservations/closures만 읽는다.
-  조회 조건은 `start_at < 조회끝 AND end_at > 조회시작`이다. CANCELLED/RELEASED를 제외한다.
-  다른 룸에서의 본인 예약을 공개 가용성에서 제외하지 않는다.
+- 검증된 서울 날짜의 UTC 조회 구간으로 현재 Repository를 호출하고, 공통 BookingPolicy/Clock과 계산기를 연결한다.
 - API `/api/v1/rooms/{roomId}/availability?date=YYYY-MM-DD`의 문자열 roomId/date/bookingPolicy/serverNow/slots 조립.
 - 기존 룸 상세에 날짜/슬롯 선택을 연결하고 서버 정책/시각을 사용한다. 예약·취소·제한 변경 후 캐시를 갱신한다.
 - 공개 GET 보안 규칙, 실제 PostgreSQL API·브라우저 검증과 A03/A04 통합 회귀.
 
-현재 코어는 DB 상태를 입력받지 않으므로 취소/해제 제외를 구현했다고 주장하지 않는다.
+현재 DB 조회에서는 취소/해제를 제외하며 통합 테스트에서 상태 변경 후 슬롯 회복을 확인한다.
+실제 취소/해제 API의 인증·권한·잠금·캐시 갱신까지 구현한 것은 아니다.
 최소/최대 예약 길이와 연속 슬롯 선택은 이후 API/화면·예약 생성의 책임이며 슬롯 자체를 최대3시간 묶음으로 만들지 않는다.
 A07 공통 잠금 계약을 대신하거나 예약 성공을 보장하지 않는다.
 
