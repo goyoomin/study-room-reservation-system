@@ -19,6 +19,7 @@
 | 연도·윤년 경계 추가 후 전체 회귀·JAR | `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain` | PASS, 84개, 실패·오류·skip 0, 21초 |
 | 문서·API 계약 | `python3 scripts/validate_docs.py` | PASS, 20개 동작·16개 계약 예제·상태/필드 검사 |
 | PR 출발 규칙 | `python3 -m unittest discover -s scripts/tests -v` | PASS, 7개 |
+| 독립 최종 검토 | 변경 5개 파일·계획·요구사항·실제 XML 대조 | 차단 결함·후속 보완 제안 없음, 상대 승인과 구분 |
 
 전체 84개는 기존 44개와 새 시간 단위 테스트 40개다. 기존 DB 테스트는 실제 PostgreSQL을 사용하며,
 새 시간 검증은 고정 Clock에서 얻은 Instant를 입력한 JUnit 단위 테스트다.
