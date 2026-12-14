@@ -1,4 +1,7 @@
 import { Link, Route, Routes } from 'react-router'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useState } from 'react'
+import { AuthForm, AccountPage, AuthNavigation } from '../features/auth/AuthPages'
 
 function HomePage() {
   return (
@@ -19,10 +22,17 @@ function NotFoundPage() {
 }
 
 export function App() {
+  const [queryClient] = useState(() => new QueryClient())
   return (
-    <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    <QueryClientProvider client={queryClient}>
+      <AuthNavigation />
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<AuthForm key="login" mode="login" />} />
+        <Route path="/signup" element={<AuthForm key="signup" mode="signup" />} />
+        <Route path="/account" element={<AccountPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </QueryClientProvider>
   )
 }

@@ -9,6 +9,8 @@ spring:
       connection-timeout: 2000
       validation-timeout: 1000
       connection-init-sql: SET TIME ZONE 'UTC'
+      data-source-properties:
+        logServerErrorDetail: false
   jpa:
     open-in-view: false
     hibernate:
@@ -17,11 +19,15 @@ spring:
       hibernate.jdbc.time_zone: UTC
   flyway:
     clean-disabled: true
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   mvc:
     problemdetails:
       enabled: true
 
 server:
+  forward-headers-strategy: none
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${SERVER_PORT:8090}
   error:
