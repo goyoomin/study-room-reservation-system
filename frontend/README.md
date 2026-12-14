@@ -26,6 +26,15 @@ npm test
 npm run build
 ```
 
+긴 룸 정보가 화면 밖으로 넘치지 않는지 Chromium에서 확인하려면 브라우저를 설치하고 별도 테스트를 실행합니다.
+
+```sh
+npx playwright install chromium
+npm run test:browser
+```
+
+이 검사는 가상 API 응답을 사용하여 320px, 375px, 1280px의 목록 및 상세 화면을 확인합니다. Linux에서는 Chromium 실행에 필요한 시스템 라이브러리와 글꼴이 추가로 필요할 수 있습니다. 현재 `frontend-check` CI는 이 브라우저 검사를 실행하지 않습니다.
+
 ## 개발 API 프록시
 
 서버 주소를 두 사람이 정한 후, 이 디렉터리의 Git에 포함되지 않는 `.env.local`에 다음 형식으로 설정하고 개발 서버를 다시 시작합니다.
