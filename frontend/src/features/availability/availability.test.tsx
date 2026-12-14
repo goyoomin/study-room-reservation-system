@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AvailabilityPanel } from './AvailabilityPanel'
 import { createAvailabilityApi, AvailabilityApiError } from './api'
+import { App } from '../../app/App'
 
 const policy = { timezone: 'Asia/Seoul' as const, businessOpen: '09:00', businessClose: '22:00',
   slotMinutes: 30, minReservationMinutes: 30, maxReservationMinutes: 180, bookingWindowDays: 14 }
@@ -47,6 +48,34 @@ describe('가용성 API 경계', () => {
 })
 
 describe('가용 시간 화면', () => {
+  it('미래 날짜의 200 응답에서 서울 자정을 감지하면 날짜 범위와 기존 선택을 갱신한다', async () => {
+    const before = '2027-01-05T14:59:59Z'
+    const after = '2027-01-05T15:00:01Z'
+    let tomorrowReads = 0
+    let midnight = false
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/auth/me')) return Promise.resolve(json({ code: 'AUTHENTICATION_REQUIRED' }, 401))
+      if (!url.includes('/availability')) return Promise.resolve(json({
+        id: data.roomId, name: '자정 확인룸', location: '2층', capacity: 6, description: null, status: 'ACTIVE',
+        createdAt: before, updatedAt: before, bookingPolicy: policy, serverNow: midnight ? after : before,
+      }))
+      const date = new URL(url, 'http://localhost').searchParams.get('date')!
+      if (date === '2027-01-06') { tomorrowReads++; midnight = tomorrowReads > 1 }
+      return Promise.resolve(json({ ...data, date, serverNow: midnight ? after : before,
+        slots: date === '2027-01-06' ? [{ startAt: '2027-01-06T00:00:00Z', endAt: '2027-01-06T00:30:00Z' }] : [] }))
+    }))
+    render(<MemoryRouter initialEntries={[`/rooms/${data.roomId}`]}><App /></MemoryRouter>)
+    const input = await screen.findByLabelText('이용 날짜')
+    expect(input).toHaveAttribute('min', '2027-01-05')
+    expect(input).toHaveAttribute('max', '2027-01-18')
+    fireEvent.change(input, { target: { value: '2027-01-06' } })
+    fireEvent.click(await screen.findByRole('button', { name: '09:00 ~ 09:30 이용 가능' }))
+    fireEvent.click(screen.getByRole('button', { name: '새로 조회' }))
+    await waitFor(() => expect(screen.getByLabelText('이용 날짜')).toHaveAttribute('min', '2027-01-06'))
+    expect(screen.getByLabelText('이용 날짜')).toHaveAttribute('max', '2027-01-19')
+    expect(screen.getByLabelText('이용 날짜')).toHaveValue('2027-01-06')
+    expect(screen.queryByText(/선택한 시간:/)).not.toBeInTheDocument()
+  })
   it('서울 서버 날짜의 범위를 사용하고 조회·선택 상태를 보여준다', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(data)))
     setup()

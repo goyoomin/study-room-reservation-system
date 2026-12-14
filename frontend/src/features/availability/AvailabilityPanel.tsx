@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { availabilityApi, AvailabilityApiError, type BookingPolicy } from './api'
@@ -15,6 +15,10 @@ export function AvailabilityPanel({ roomId, bookingPolicy, serverNow, onReloadPo
   const times = useQuery({ queryKey: ['availability', roomId, date],
     queryFn: ({ signal }) => availabilityApi.get(roomId, date, signal), enabled: valid,
     retry: false, staleTime: 0, refetchOnMount: 'always', refetchInterval: 30_000 })
+  const policyChanged = times.isSuccess && !times.isFetching &&
+    (facilityDate(times.data.serverNow, times.data.bookingPolicy.timezone) !== first ||
+      JSON.stringify(times.data.bookingPolicy) !== JSON.stringify(bookingPolicy))
+  useEffect(() => { if (policyChanged) onReloadPolicy() }, [policyChanged, onReloadPolicy])
   // 외부 조회 결과에서 사라진 선택은 이후 시간이 다시 열려도 복구하지 않는다.
   if (selectedStart && times.isSuccess && !times.isFetching && !times.data.slots.some(slot => slot.startAt === selectedStart)) {
     setSelectedStart(null)

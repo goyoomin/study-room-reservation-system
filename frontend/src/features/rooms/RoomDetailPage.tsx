@@ -31,7 +31,7 @@ export function RoomDetailPage() {
         </dl>
         {room.data.description && <section aria-labelledby="description-heading"><h2 id="description-heading">공간 소개</h2><p className="description">{room.data.description}</p></section>}
         <AvailabilityPanel key={`${roomId}:${facilityDate(room.data.serverNow, room.data.bookingPolicy.timezone)}`}
-          roomId={roomId!} bookingPolicy={room.data.bookingPolicy} serverNow={room.data.serverNow} onReloadPolicy={() => void room.refetch()} />
+          roomId={roomId!} bookingPolicy={room.data.bookingPolicy} serverNow={room.data.serverNow} onReloadPolicy={room.refetch} />
       </article>}
     </main>
   )
