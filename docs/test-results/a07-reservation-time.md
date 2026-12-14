@@ -3,6 +3,8 @@
 - 담당: 송원진. 고유민 검토·승인 및 dev 병합 대기.
 - 실행 완료 시각 UTC: 2026-12-14T06:51:57Z.
 - 브랜치: `wonjin/feature-a07-reservation-time-policy`, 분기 기준 `5109f7d6ff8e71aec4f0427b1470958c924dfbac`.
+- 검증한 구현 SHA: `c042f904693f6222bdbab4eacc07071c3e4e5ede`.
+  커밋 후 같은 전체 명령을 다시 실행해 21초 성공을 확인했다(확인 시각 UTC: 2026-12-14T06:54:08Z).
 - 환경: Linux ARM64, Java Temurin 21.0.13.1+2, Gradle Wrapper 9.9.3, Spring Boot 4.1.3,
   전용 Rootless Docker 29.6.2, PostgreSQL 17.12 Testcontainers.
 - PostgreSQL digest: `sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9`.
@@ -15,6 +17,8 @@
 | 테스트 우선 | 시간 검증 테스트 작성 후 같은 Gradle의 `test --tests '*ReservationTimeValidatorTest'` | RED, 검증기·오류 타입 부재로 컴파일 실패 |
 | 시간 단위 검증 | 최소 구현 후 같은 단위 테스트 명령 | GREEN, 36개 |
 | 연도·윤년 경계 추가 후 전체 회귀·JAR | `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain` | PASS, 84개, 실패·오류·skip 0, 21초 |
+| 문서·API 계약 | `python3 scripts/validate_docs.py` | PASS, 20개 동작·16개 계약 예제·상태/필드 검사 |
+| PR 출발 규칙 | `python3 -m unittest discover -s scripts/tests -v` | PASS, 7개 |
 
 전체 84개는 기존 44개와 새 시간 단위 테스트 40개다. 기존 DB 테스트는 실제 PostgreSQL을 사용하며,
 새 시간 검증은 고정 Clock에서 얻은 Instant를 입력한 JUnit 단위 테스트다.
