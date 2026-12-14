@@ -16,13 +16,15 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .room-card:hover { border-color: #618c72; }
 .room-card strong, .room-location { display: block; }
 .room-card strong { font-size: 1.125rem; }
+.room-card > span:first-child { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.shell h1, .description, .details dd { overflow-wrap: anywhere; min-width: 0; }
 .room-location { color: #64746a; margin-top: .4rem; }
 .room-capacity { color: #41624e; white-space: nowrap; }
 .notice { background: white; padding: 1.25rem; border: 1px solid #d7e0da; border-radius: .75rem; }
 .pagination { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 1.5rem; }
 .back-link { display: inline-block; margin-bottom: 2rem; }
 .details { display: grid; gap: 1rem; padding: 1.5rem 0; border-block: 1px solid #d7e0da; }
-.details div { display: grid; grid-template-columns: 7rem 1fr; gap: 1rem; }
+.details div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 1rem; }
 dt { color: #64746a; } dd { margin: 0; }
 .description { white-space: pre-wrap; }
 article section { margin-top: 2rem; }
