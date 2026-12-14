@@ -22,7 +22,7 @@ App·보안·프론트 의존성/lock·Vitest·README 충돌을 해결하고 loc
 | API 테스트 우선 | `test --tests '*AvailabilityApiTest'` | 미구현 404 RED → 구현 후19개 GREEN |
 | 전체 backend·JAR | `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain` | 128개 성공, 실패·오류·skip0, 47초 |
 | FE 테스트 우선 | 새 availability 테스트 | 모듈 부재 RED → 접근 이름 보완 후 GREEN |
-| FE 전체 | `npm test` | Node4개 + Vitest28개 성공 |
+| FE 전체 | `npm test` | Node4개 + Vitest29개 성공 |
 | 타입·린트·빌드 | `npm run typecheck`, `npm run lint`, `npm run build` | 모두 성공, 검사 설정 완화 없음 |
 | 실제 HTTP·DB·브라우저 | `python3 backend/scripts/verify_auth_e2e.py` | 7개 성공, 실패·skip0, 18.5초 |
 | 긴 텍스트 | 이름50/위치100/설명1000 연속 문자로 실제 DB→목록→상세 | desktop/mobile2개 RED → CSS 보완 후 GREEN, 모바일320px |
@@ -47,3 +47,12 @@ Gradle10 예정 제거·NO_COLOR/폰트 환경 등의 경고를 무경고 성공
 선행 PR 승인·최신 dev 반영과 통합 회귀는 아직 남아 있으며 새 PR은 초안으로 제출한다.
 예약 생성/중복 쓰기 경합·취소/제한 변경 후 캐시 무효화는 해당 기능 구현 시 검증해야 한다.
 현재 조회를 쓰기 무결성·예약 성공 보장으로 해석하지 않는다. [연결 계약](../a05-availability-ui.md).
+
+## 독립 최종 검토 보완
+
+변경19개파일과통합충돌해결분을별도검토했다. 중요1건은성공한가용성응답으로서울자정변화를감지하지못해날짜범위가전날에머무는문제였다.
+미래날짜조회200상태에서 `2027-01-05T14:59:59Z`→`15:00:01Z`로변경되는회귀를추가해 min/max가1월6~19일로갱신되고기존선택이초기화되는RED→GREEN을확인했다.
+수정코드 SHA: `4be17f30b19917e50ee5dd81719ff4d1dd8959f1`. 같은수정트리에서 FE29+Node4·타입·린트·빌드와 E2E7개(18.5초)가성공했다. 확인시각UTC:2026-12-14T08:35:01Z.
+
+경미한후속제안1건: 세션철회로가용성GET에401을받으면현재는일반조회오류로표시한다. 다시조회하면공개조회로회복할수있지만,인증캐시갱신과세션종료안내는후속보강사항으로남긴다.
+별도검토는선행PR의독립승인이나실제학교SSO/Windows조작을대신하지않으며,예약·취소·제한쓰기경합/변경후캐시무효화는후속수용조건이다.
