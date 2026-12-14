@@ -39,3 +39,6 @@ jobs:
         run: npx --no-install playwright install --with-deps chromium --only-shell
       - name: 격리된 PostgreSQL·HTTP·데스크톱/모바일 인증 검증
         run: python3 backend/scripts/verify_auth_e2e.py
+      - name: 룸 목록·상세의 320·375·1280px 브라우저 회귀
+        working-directory: frontend
+        run: npm run test:browser

@@ -18,7 +18,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .room-card:hover { border-color: #618c72; }
 .room-card strong, .room-location { display: block; }
 .room-card strong { font-size: 1.125rem; }
-.room-card > span:first-child { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .shell h1, .description, .details dd { overflow-wrap: anywhere; min-width: 0; }
 .room-location { color: #64746a; margin-top: .4rem; }
 .room-capacity { color: #41624e; white-space: nowrap; }

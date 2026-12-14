@@ -14,9 +14,12 @@ for (const width of [320, 375, 1280]) {
   test.describe(`${width}px`, () => {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
+      await page.route('**/api/v1/auth/me', route => route.fulfill({ status: 401, json: { code: 'AUTHENTICATION_REQUIRED' } }))
       await page.route('**/api/v1/rooms**', async (route) => {
         const url = new URL(route.request().url())
-        const json = url.pathname.endsWith(`/${room.id}`)
+        const json = url.pathname.endsWith('/availability')
+          ? { roomId: room.id, date: url.searchParams.get('date'), bookingPolicy, serverNow: '2026-12-05T00:00:00Z', slots: [] }
+          : url.pathname.endsWith(`/${room.id}`)
           ? { ...room, bookingPolicy, serverNow: '2026-12-05T00:00:00Z' }
           : { content: [room], page: 0, size: 20, totalElements: 1 }
         await route.fulfill({ json })
