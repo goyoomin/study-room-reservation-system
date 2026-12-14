@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "node --test tests/dev-server.test.mjs && vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:browser": "playwright test --config=playwright.room.config.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
