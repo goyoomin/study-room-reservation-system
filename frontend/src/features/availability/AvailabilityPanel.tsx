@@ -3,14 +3,19 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { availabilityApi, AvailabilityApiError, type BookingPolicy } from './api'
 import { facilityDate, shiftDate } from './date'
+import { BookingPanel } from '../booking/BookingPanel'
+import type { BookingResult } from '../booking/api'
 import './availability.css'
 
-type Props = { roomId: string; bookingPolicy: BookingPolicy; serverNow: string; onReloadPolicy: () => void }
-export function AvailabilityPanel({ roomId, bookingPolicy, serverNow, onReloadPolicy }: Props) {
+type Props = { roomId: string; bookingPolicy: BookingPolicy; serverNow: string; onReloadPolicy: () => void;
+  room?: { name: string; capacity: number }; onBooked?: (reservation: BookingResult) => void }
+const ignoreReceipt = () => undefined
+export function AvailabilityPanel({ roomId, bookingPolicy, serverNow, onReloadPolicy, room, onBooked }: Props) {
   const first = facilityDate(serverNow, bookingPolicy.timezone)
   const last = shiftDate(first, bookingPolicy.bookingWindowDays - 1)
   const [date, setDate] = useState(first)
   const [selectedStart, setSelectedStart] = useState<string | null>(null)
+  const [bookingPending, setBookingPending] = useState(false)
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= first && date <= last
   const times = useQuery({ queryKey: ['availability', roomId, date],
     queryFn: ({ signal }) => availabilityApi.get(roomId, date, signal), enabled: valid,
@@ -32,10 +37,10 @@ export function AvailabilityPanel({ roomId, bookingPolicy, serverNow, onReloadPo
     <p>{bookingPolicy.businessOpen} ~ {bookingPolicy.businessClose}, {bookingPolicy.slotMinutes}분 단위로 확인할 수 있습니다.</p>
     <div className="availability-toolbar">
       <label htmlFor="availability-date">이용 날짜</label>
-      <input id="availability-date" type="date" value={date} min={first} max={last} onChange={event => chooseDate(event.target.value)} />
-      <button type="button" disabled={!valid || date <= first} onClick={() => chooseDate(shiftDate(date, -1))}>이전 날</button>
-      <button type="button" disabled={!valid || date >= last} onClick={() => chooseDate(shiftDate(date, 1))}>다음 날</button>
-      <button type="button" disabled={!valid || times.isFetching} onClick={() => void times.refetch()}>새로 조회</button>
+      <input id="availability-date" type="date" value={date} min={first} max={last} disabled={bookingPending} onChange={event => chooseDate(event.target.value)} />
+      <button type="button" disabled={bookingPending || !valid || date <= first} onClick={() => chooseDate(shiftDate(date, -1))}>이전 날</button>
+      <button type="button" disabled={bookingPending || !valid || date >= last} onClick={() => chooseDate(shiftDate(date, 1))}>다음 날</button>
+      <button type="button" disabled={bookingPending || !valid || times.isFetching} onClick={() => void times.refetch()}>새로 조회</button>
     </div>
     {!valid && <p role="alert">예약 가능한 날짜를 선택해 주세요.</p>}
     {valid && times.isPending && <p role="status">가능한 시간을 확인하고 있습니다.</p>}
@@ -50,10 +55,12 @@ export function AvailabilityPanel({ roomId, bookingPolicy, serverNow, onReloadPo
       {times.data.slots.length === 0 ? <p className="availability-notice">선택할 수 있는 시간이 없습니다. 다른 날짜를 확인해 주세요.</p>
         : <ul className="availability-slots" aria-label="이용 가능한 시간">
           {times.data.slots.map(slot => <li key={slot.startAt}><button type="button" aria-label={`${label(slot)} 이용 가능`} aria-pressed={selected?.startAt === slot.startAt}
-            disabled={times.isFetching} onClick={() => setSelectedStart(slot.startAt)}>{label(slot)}<span>이용 가능</span></button></li>)}
+            disabled={bookingPending || times.isFetching} onClick={() => setSelectedStart(slot.startAt)}>{label(slot)}<span>이용 가능</span></button></li>)}
         </ul>}
       {selected && <p role="status" className="availability-selection">선택한 시간: {label(selected)}</p>}
     </>}
+    {room && valid && <BookingPanel key={date} roomId={roomId} roomName={room.name} capacity={room.capacity} bookingPolicy={bookingPolicy}
+      slots={times.data?.slots ?? []} selectedStart={selected?.startAt ?? null} onBusy={setBookingPending} onBooked={onBooked ?? ignoreReceipt} />}
     <p className="availability-hint">시간 선택만으로 예약이 확정되지는 않습니다. 예약 신청 시 가능 여부를 다시 확인합니다.</p>
   </section>
 }

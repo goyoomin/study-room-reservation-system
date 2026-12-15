@@ -3,9 +3,16 @@ import { Link, useParams } from 'react-router'
 import { fetchRoom, isValidRoomId, RoomApiError } from './api'
 import { AvailabilityPanel } from '../availability/AvailabilityPanel'
 import { facilityDate } from '../availability/date'
+import { useState } from 'react'
+import { useSession } from '../auth/session'
+import { BookingResult } from '../booking/BookingPanel'
+import type { BookingResult as Receipt } from '../booking/api'
 
 export function RoomDetailPage() {
   const { roomId } = useParams()
+  const session = useSession()
+  const [receipt, setReceipt] = useState<Receipt | null>(null)
+  if (receipt && (receipt.roomId !== roomId || (session.isSuccess && session.data?.id !== receipt.memberId))) setReceipt(null)
   const valid = isValidRoomId(roomId)
   const room = useQuery({
     queryKey: ['room', roomId],
@@ -30,8 +37,10 @@ export function RoomDetailPage() {
           <div><dt>이용 시간</dt><dd>{room.data.bookingPolicy.businessOpen} – {room.data.bookingPolicy.businessClose}</dd></div>
         </dl>
         {room.data.description && <section aria-labelledby="description-heading"><h2 id="description-heading">공간 소개</h2><p className="description">{room.data.description}</p></section>}
-        <AvailabilityPanel key={`${roomId}:${facilityDate(room.data.serverNow, room.data.bookingPolicy.timezone)}`}
-          roomId={roomId!} bookingPolicy={room.data.bookingPolicy} serverNow={room.data.serverNow} onReloadPolicy={room.refetch} />
+        {receipt && session.data?.id === receipt.memberId ? <BookingResult reservation={receipt} onReset={() => setReceipt(null)} />
+          : <AvailabilityPanel key={`${roomId}:${facilityDate(room.data.serverNow, room.data.bookingPolicy.timezone)}`}
+            roomId={roomId!} bookingPolicy={room.data.bookingPolicy} serverNow={room.data.serverNow} onReloadPolicy={room.refetch}
+            room={room.data} onBooked={setReceipt} />}
       </article>}
     </main>
   )

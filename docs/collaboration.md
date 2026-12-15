@@ -130,3 +130,12 @@ PR #8·#15가 병합된 dev `243af0b`를 개인 브랜치에 반영하고 보안
 공개 가용성 GET을 차단하던 과거 골격 검사는 보호 대상인 운영 API의 미인증 차단 검사로 바꾼다.
 격리된 E2E DB에만 가상 룸을 넣어 인증·룸 이동을 데스크톱과 모바일에서 검증한다.
 상세 결과는 [검증 기록](test-results/a03-auth.md)에 기록한다. dev/main 직접 push·병합·기존 서버 재시작은 수행하지 않는다.
+
+### A07-3 공통 파일 영향 (2026-12-15)
+
+[이슈20](https://github.com/goyoomin/study-room-reservation-system/issues/20)에 예약 Entity 생성/읽기·Repository/DTO·
+룸→회원 잠금·프론트 booking/RoomDetail/availability 연결·브라우저 실행기의 영향을 기록했다.
+기존 PG 드라이버의 compile 노출과 lock 구성 범위 추가도 별도 댓글로 기록했다. 버전·Flyway는 유지한다.
+A08의 조회/취소 담당은 고유민이고 A07은 생성 모델/응답만 제공한다. A08/A09 캐시는
+['reservations'] / ['admin','reservations'] 접두사 무효화와 연결하도록 해당 구현 때 검토한다.
+선행10/12/17/19가 미병합이라 새 PR은 초안이며 최신 dev 동기화/회귀와 상대 승인이 남아 있다.
