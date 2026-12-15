@@ -63,3 +63,28 @@ Gradle10 예정 제거·NO_COLOR/폰트 환경 등의 경고를 무경고 성공
 추가된 룸 브라우저 회귀 6개는 인증/가용성 API 모의 경로를 분리해 통합 환경에서 실행하고 integration-test CI에도 포함한다. 최신 결과는 아래 후속 기록과 PR의 동일 head 검사에서 확인한다.
 
 최신 통합 검증 코드SHA: `3c530a74b3cd4e00d659045c348dda1a0fa60600`. 유민 수정 반영 후 Node4+Vitest29/타입/린트/빌드 및 모의API 기반 룸 브라우저6개가 모두 성공했다(6개2.3초, 확인시각UTC2026-12-14T08:39:53Z). 실제PG 기반 통합7개와 구분하며 CI에서는 두 종류를 모두 실행한다.
+
+
+## PR19 최신 선행 동기화 — 2026-12-15T17:30:15.722569+00:00
+
+송원진, 기존PR19 headbb4ed46→최신Auth886cdcd(dev243조상포함)·Coreceaf858원본merge.
+검증한최종제품 `47f620a4f2fa9cc1f0bb80c1295ac1c90cbada05`(최신인증merge369e56b/코어문서merged785b5c/로그인CSS보완). 이후문서만변경한다.
+기존root·PR19미리보기5181·미커밋초안과다른원본branch를보존하고별도작업공간에서수행했다.
+관리형worktree도구는현재cwd가Git저장소가아니어서실패했고기존git worktree방식으로격리했다.
+
+- 충돌8파일에서양쪽기능을비교했다. 이전검증foundation adade3c의해당8개해결내용만재사용했다.
+- 보안·Problemtype9필드·회원쿼리구독/메뉴전환·공개룸/가용성·단일Provider·TS/TSX를보존했다.
+- 가용성룸993/긴텍스트룸994/인증룸995 fixture분리, 실제시나리오를desktop/mobile모두유지했다.
+- `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain`: 내부Gradle BUILD SUCCESSFUL51초,XML142건/실패오류skip0을확인했다.
+  처음실행한외부셸세션은143으로종료됐으므로종료코드0으로기록하지않는다. 같은트리에서 `test bootJar`를다시실행해
+  6작업up-to-date·BUILD SUCCESSFUL3초/명령exit0을확인했다. 이두번째실행을142건의새재실행으로세지않는다.
+- `npm ci`와 `npm test`: Node4+Vitest29성공. 첫전체셸은typecheck단계에서143으로종료되어성공으로세지않았다.
+  이후 `npm run typecheck`/`npm run lint`/`npm run build`를실행해exit0·프로덕션빌드를확인했다.
+- 실제PG/JAR/Vite/Jupyterprefix Chromium의 `python3 backend/scripts/verify_auth_e2e.py`:9건성공23.0초(인증/룸이동5+가용성/긴텍스트4).
+- `npm run test:browser -- --workers=1`:모의API320/375/1280px6건성공2.9초. 실제E2E와구분한다.
+- Java21/Boot4.1.3/Gradle9.9.3/Node24/npm11·LinuxARM64·기존고정PG17.12/Playwright1.65.2/Chromium159환경.
+  Docker는전용소켓,브라우저는기존사용자폰트/라이브러리환경을사용했다. 운영/기존개발DB·호스트서비스변경없음.
+- 기존Gradle10예정제거·JVM CDS·Playwright색상경고는남아있고실패/skip성공으로숨기지않는다.
+
+이번검증은A05통합범위이며A07생성/A09현황기능검증과서로다른범위다. 학교SSO/Windows/운영HTTPS·상대승인/병합은후속이다.
+원격headCI와실제mergeable여부는push후확인해이슈18/로컬제출기록에남기며병합자체는수행하지않는다.
