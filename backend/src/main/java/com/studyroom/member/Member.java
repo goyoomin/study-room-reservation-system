@@ -43,5 +43,25 @@ public class Member {
 
     protected Member() {}
 
+    public static Member create(String email, String name, String hash, Role role, Instant now) {
+        Member member = new Member();
+        member.email = email; member.name = name; member.passwordHash = hash;
+        member.role = role; member.createdAt = now; member.updatedAt = now;
+        return member;
+    }
+
+    public Long getId() { return id; }
+    public String getEmail() { return email; }
+    public String getName() { return name; }
+    public String getPasswordHash() { return passwordHash; }
+    public Role getRole() { return role; }
+    public long getSecurityVersion() { return securityVersion; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
+    public void changeRole(Role next, Instant now) {
+        if (next == role) return;
+        role = next; securityVersion = Math.addExact(securityVersion, 1); updatedAt = now;
+    }
+
     public enum Role { USER, ADMIN }
 }
