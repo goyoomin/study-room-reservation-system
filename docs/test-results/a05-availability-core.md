@@ -96,3 +96,27 @@ A04 PR8은 수정 전, A03 PR10과 PR12는 승인 전임을 확인했다. 실제
 독립 최종 검토자가 전체 변경8파일과 계약/계획, 정밀도 보완을 읽고 남은 확정 결함이 없다고 회신했다.
 최신 XML82개 합산·수정 전 FAIL/수정 후 회귀·빌드 로그·실행 계획을 직접 확인했으며 테스트 재실행은 하지 않았다.
 이 검토는 고유민 승인이나 병합 준비 완료를 대신하지 않는다. 상대 승인/병합/배포는 수행하지 않는다.
+
+## PR #12 리뷰 반영 — 2026-12-15 UTC
+
+고유민의 [리뷰](https://github.com/goyoomin/study-room-reservation-system/pull/12#pullrequestreview-6334952257)는
+추가 차단 결함 없이 최신 dev 반영과 재검증을 요청했다. dev `243af0b71fd2f5f7efbb1cb86ff41f48d3b41fc6`를
+개인 브랜치에 충돌 없이 병합한 커밋 `b16c6c80d863ae90d4a82b36f888d026bc321169`에서 검증했다.
+가용성 제품 코드·기존 테스트는 변경하지 않았으며 새 dev의 룸 조회·잠금 코드가 함께 실행된다.
+
+환경: Linux ARM64, Java 21.0.13.1+2, Gradle 9.9.3, Node 24.22.2/npm 11.19.1,
+전용 Rootless Docker와 고정 PostgreSQL 17.12, Playwright 1.65.2/Chromium 159.
+실행은 2026-12-15 04:26~04:28 UTC에 수행했다. 필요한 Docker/브라우저 런타임은 로컬 환경변수로 지정했다.
+
+| 검증 명령/범위 | 실제 결과 |
+|---|---|
+| `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain` | 실제 PG 포함 104건 성공, 실패·오류·skip 0, 실행 JAR 생성 |
+| frontend의 `npm ci --no-fund`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` | Node 4 + Vitest 7 성공, 타입·린트·빌드 성공 |
+| `npm run test:browser -- --workers=1` | 가상 API의 320/375/1280px 목록·상세 6건 성공, 2.5초 |
+| `python3 scripts/validate_docs.py`, `python3 -m unittest discover -s scripts/tests -q` | OpenAPI·계약 사례 16건·문서 링크 및 PR 규칙 7건 성공 |
+| 최신 dev 대비 Flyway·백엔드 의존성/lock·프론트 lock | 변경 없음 |
+
+브라우저 6건은 룸 화면의 모의 API 회귀이며 실제 예약 생성 E2E가 아니다. A03 및 가용성 공개 API/화면은 이 PR에
+추가하지 않았다. PostgreSQL 조회는 여전히 READ COMMITTED 안내용이며 쓰기 잠금이나 단일 시점 스냅샷을 보장하지 않는다.
+기존 개발 DB·서버는 변경하지 않았다. 원격 CI는 push 후 동일 head에서 별도로 확인하고 PR 답신에 기록한다.
+고유민 재승인·병합은 아직 수행되지 않았다.
