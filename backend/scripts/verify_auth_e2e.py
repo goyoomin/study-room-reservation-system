@@ -94,7 +94,8 @@ def main():
             INSERT INTO members(email,password_hash,name,role) VALUES ('occupancy@example.test','fake-hash','가상 점유자','USER');
             INSERT INTO rooms(id,name,location,capacity,description,status) OVERRIDING SYSTEM VALUE VALUES
               (9007199254740993,'가상 스터디룸 A','2층 조용한 구역',6,'함께 공부할 수 있는 가상 공간입니다.','ACTIVE'),
-              (9007199254740994,repeat('W',50),repeat('L',100),4,repeat('D',1000),'ACTIVE');
+              (9007199254740994,repeat('W',50),repeat('L',100),4,repeat('D',1000),'ACTIVE'),
+              (9007199254740995,'통합 검증 스터디룸','가상 시설 2층',4,'인증과 공개 룸 조회 연결 검증','ACTIVE');
             INSERT INTO reservations(member_id,room_id,start_at,end_at,attendee_count,status)
               VALUES (1,9007199254740993,'{tomorrow}T10:00:00+09:00','{tomorrow}T11:00:00+09:00',2,'ACTIVE');
             INSERT INTO closures(room_id,created_by,start_at,end_at,reason,status) VALUES

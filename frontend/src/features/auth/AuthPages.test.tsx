@@ -1,8 +1,8 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AuthForm, AccountPage } from './AuthPages'
+import { AuthForm, AccountPage, AuthNavigation } from './AuthPages'
 import { authApi, AuthApiError } from './api'
 import { memberKey } from './session'
 
@@ -52,11 +52,14 @@ describe('인증 화면', () => {
   })
   it('로그인 성공 시 이전 사용자 캐시를 제거하고 현재 회원만 보관한다', async () => {
     vi.mocked(authApi.login).mockResolvedValue(member)
-    const client=setup(<AuthForm mode="login" />)
+    const client=setup(<><AuthNavigation /><AuthForm mode="login" /></>)
+    const menu = within(screen.getByRole('navigation', { name: '계정 메뉴' }))
+    expect(await menu.findByRole('link', { name: '로그인' })).toBeVisible()
     client.setQueryData(['reservations', 'private'], ['이전 회원 예약'])
     fill('이메일', member.email); fill('비밀번호', 'Test-only-pass')
     fireEvent.click(screen.getByRole('button', { name: '로그인' }))
     await waitFor(() => expect(client.getQueryData(memberKey)).toEqual(member))
+    expect(await menu.findByRole('link', { name: '내 계정' })).toBeVisible()
     expect(client.getQueryData(['reservations', 'private'])).toBeUndefined()
   })
   it('세션 조회 장애와 비로그인을 구분하고 수동 재시도를 제공한다', async () => {
@@ -68,11 +71,12 @@ describe('인증 화면', () => {
   })
   it('로그아웃 성공 시 회원·예약 캐시를 제거한다', async () => {
     vi.mocked(authApi.me).mockResolvedValue(member); vi.mocked(authApi.logout).mockResolvedValue(undefined)
-    const client=setup(<AccountPage />, member)
+    const client=setup(<><AuthNavigation /><AccountPage /></>, member)
     client.setQueryData(['reservations', 'private'], ['개인 예약'])
     fireEvent.click(await screen.findByRole('button', { name: '로그아웃' }))
     await waitFor(() => expect(authApi.logout).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(client.getQueryData(memberKey)).toBeNull())
+    expect(await within(screen.getByRole('navigation', { name: '계정 메뉴' })).findByRole('link', { name: '로그인' })).toBeVisible()
     expect(client.getQueryData(['reservations', 'private'])).toBeUndefined()
   })
 })

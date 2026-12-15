@@ -43,5 +43,11 @@ public class Room {
 
     protected Room() {}
 
+    public Long getId() { return id; }
+
+    public Status getStatus() { return status; }
+
+    public int getCapacity() { return capacity; }
+
     public enum Status { ACTIVE, INACTIVE }
 }

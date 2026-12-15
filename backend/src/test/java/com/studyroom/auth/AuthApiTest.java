@@ -39,6 +39,12 @@ class AuthApiTest {
     final String email = "auth-" + UUID.randomUUID() + "@example.test";
     final String password = "Test-only-pass-2026!";
 
+    @Test void securityProblemIncludesRequiredFieldsWithoutQueryString() throws Exception {
+        var response = call("GET", "me?probe=contract-check", null, false);
+        assertCode(response, 401, "AUTHENTICATION_REQUIRED");
+        assertThat(response.body()).doesNotContain("probe=", "contract-check");
+    }
+
     @Test void signupLoginAndLogoutUseRealSessionAndRotateCsrf() throws Exception {
         assertCode(call("GET", "me", null, false), 401, "AUTHENTICATION_REQUIRED");
         assertCode(call("POST", "signup", signup(email), false), 403, "CSRF_INVALID");
@@ -191,6 +197,18 @@ class AuthApiTest {
     void assertCode(HttpResponse<String> response, int status, String code) {
         assertThat(response.statusCode()).isEqualTo(status);
         assertThat(response.headers().firstValue("Content-Type").orElse("")).startsWith("application/problem+json");
+        assertThat(value(response, "$.type")).isEqualTo("about:blank");
+        assertThat(value(response, "$.title")).isEqualTo(org.springframework.http.HttpStatus.valueOf(status).getReasonPhrase());
+        assertThat(JsonPath.<Integer>read(response.body(), "$.status")).isEqualTo(status);
+        assertThat(value(response, "$.detail")).isNotBlank().isEqualTo(value(response, "$.message"));
+        assertThat(value(response, "$.instance")).isEqualTo(response.request().uri().getPath());
+        var fieldErrors = JsonPath.<java.util.List<java.util.Map<String, Object>>>read(response.body(), "$.fieldErrors");
+        assertThat(fieldErrors).isNotNull();
+        for (var field : fieldErrors) {
+            assertThat(field).containsOnlyKeys("field", "message");
+            assertThat((String) field.get("field")).isNotBlank();
+            assertThat((String) field.get("message")).isNotBlank();
+        }
         assertThat(value(response, "$.code")).isEqualTo(code);
         assertThat(value(response, "$.traceId")).isNotBlank();
         assertThat(response.headers().firstValue("Cache-Control").orElse("")).contains("no-store");

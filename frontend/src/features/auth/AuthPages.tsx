@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { authApi, AuthApiError } from './api'
 import { loginSchema, signupSchema, type SignupInput } from './schema'
-import { memberKey, useSession } from './session'
+import { replaceSession, useSession } from './session'
 import './auth.css'
 
 type Mode = 'login' | 'signup'
@@ -30,9 +30,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       reset()
       if (signup) { setComplete(true); return }
       // 이전 계정의 개인정보가 담긴 진행 중 조회와 캐시도 모두 폐기한다.
-      await client.cancelQueries()
-      client.clear()
-      client.setQueryData(memberKey, member)
+      await replaceSession(client, member)
       navigate('/account')
     },
     onError: (error) => {
@@ -97,11 +95,11 @@ export function AccountPage() {
   const navigate = useNavigate()
   const logout = useMutation({ mutationFn: () => authApi.logout(), retry: false,
     onSuccess: async () => {
-      await client.cancelQueries(); client.clear(); client.setQueryData(memberKey, null); navigate('/login')
+      await replaceSession(client, null); navigate('/login')
     },
     onError: async error => {
       if (error instanceof AuthApiError && error.status === 401) {
-        await client.cancelQueries(); client.clear(); client.setQueryData(memberKey, null)
+        await replaceSession(client, null)
       }
     },
   })
