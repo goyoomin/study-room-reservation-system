@@ -68,7 +68,7 @@ Gradle10 예정 제거·NO_COLOR/폰트 환경 등의 경고를 무경고 성공
 ## PR19 최신 선행 동기화 — 2026-12-15T17:30:15.722569+00:00
 
 송원진, 기존PR19 headbb4ed46→최신Auth886cdcd(dev243조상포함)·Coreceaf858원본merge.
-검증한최종제품 `47f620a4f2fa9cc1f0bb80c1295ac1c90cbada05`(최신인증merge369e56b/코어문서merged785b5c/로그인CSS보완). 이후문서만변경한다.
+최초통합검증제품 `47f620a4f2fa9cc1f0bb80c1295ac1c90cbada05`(최신인증merge369e56b/코어문서merged785b5c/로그인CSS보완). 최종잠금파일보완과재검증은아래후속기록으로구분한다.
 기존root·PR19미리보기5181·미커밋초안과다른원본branch를보존하고별도작업공간에서수행했다.
 관리형worktree도구는현재cwd가Git저장소가아니어서실패했고기존git worktree방식으로격리했다.
 
@@ -88,3 +88,16 @@ Gradle10 예정 제거·NO_COLOR/폰트 환경 등의 경고를 무경고 성공
 
 이번검증은A05통합범위이며A07생성/A09현황기능검증과서로다른범위다. 학교SSO/Windows/운영HTTPS·상대승인/병합은후속이다.
 원격headCI와실제mergeable여부는push후확인해이슈18/로컬제출기록에남기며병합자체는수행하지않는다.
+
+
+### 잠금 파일 대조 후 최종 검증 — 2026-12-15T17:34:40.160266+00:00
+
+의존성 대조에서 인증 브랜치의 잠금 파일을 합치며 tinyexec1.5.1→1.4.0, tldts/tldts-core7.6.6→7.6.4로
+개발용 간접 의존성3개가낮아진것을발견했다. 버전불변검사실패를무시하지않고원래PR19잠금파일전체를복원했다.
+`npm install --package-lock-only --ignore-scripts --offline`으로패키지관리자검증후전체패키지version맵이원래bb4ed46과같음을확인했다.
+최종제품 `749d35aa2b64ca545dac3de5acaaf9a80272c48d`의package-lock/package.json/backend Gradle/lock/Flyway는원래PR19와diff0이다.
+
+복원 후 `npm ci`/`npm test` Node4+Vitest29,타입·린트·빌드명령exit0. 제품JS/CSS빌드해시도직전과동일했다.
+최종실제PG/JAR/Jupyterprefix Chromium9건성공21.7초,모의API320/375/1280px6건성공2.4초를다시확인했다.
+서버Java·테스트소스는앞선142건/XML실패오류skip0검증이후변경하지않았다. 이전외부셸143과내부성공/후속exit0확인은위기록대로구분한다.
+이후제출커밋은문서만변경하며, 실제원격CI/초안/충돌해소상태는PR19·이슈18/로컬제출영수증에기록한다.
