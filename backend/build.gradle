@@ -31,7 +31,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
     runtimeOnly 'org.flywaydb:flyway-database-postgresql'
-    runtimeOnly 'org.postgresql:postgresql'
+    implementation 'org.postgresql:postgresql'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
@@ -54,4 +54,11 @@ tasks.withType(Test).configureEach {
     systemProperty 'java.io.tmpdir', testTemp.absolutePath
     doFirst { testTemp.mkdirs() }
     testLogging { events 'failed', 'skipped'; exceptionFormat 'short' }
+}
+
+// 웹 서버와 분리한 일회성 관리 명령. 자격 증명은 보안 입력/환경에서만 읽는다.
+tasks.register('accountAdmin', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.studyroom.auth.AccountAdminCommand'
+    standardInput = System.in
 }
