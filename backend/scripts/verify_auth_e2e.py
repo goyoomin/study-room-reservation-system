@@ -82,6 +82,12 @@ def main():
             return proc
         backend = start(['java', '-jar', str(jar)], ROOT, 'backend')
         wait_http(f'http://127.0.0.1:{server_port}/api/v1/ops/health', backend)
+        run(['docker', 'exec', '-i', name, 'psql', '-v', 'ON_ERROR_STOP=1',
+             '-U', env['POSTGRES_USER'], '-d', env['POSTGRES_DB']], env=env, input="""
+            INSERT INTO rooms(id, name, location, capacity, description, status)
+            OVERRIDING SYSTEM VALUE VALUES
+            (9007199254740993, '통합 검증 스터디룸', '가상 시설 2층', 4, '인증과 공개 룸 조회 연결 검증', 'ACTIVE');
+            """)
         frontend = start(['npm', 'exec', '--', 'vite', '--port', str(vite_port), '--strictPort'], ROOT / 'frontend', 'frontend')
         wait_http(env['E2E_BASE_URL'], frontend)
         print('격리된 PostgreSQL·실행 JAR·Jupyter 경로 Vite 준비 완료', flush=True)
