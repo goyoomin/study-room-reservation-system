@@ -10,6 +10,9 @@ import java.net.http.*;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.*;
+import javax.sql.DataSource;
+import java.sql.Connection;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -48,12 +51,19 @@ class ReservationCreateApiTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder passwords;
     @Autowired MutableClock clock;
+    @Autowired DataSource dataSource;
     final JsonMapper json = JsonMapper.builder().build();
+    final List<HttpClient> clients = new ArrayList<>();
 
     @BeforeEach void reset() {
         clock.now.set(NOW);
         jdbc.execute("TRUNCATE reservations, closures, audit_logs, members, rooms RESTART IDENTITY CASCADE");
         if (hash == null) hash = passwords.encode(PASSWORD);
+    }
+    @AfterEach void cleanup() {
+        jdbc.execute("DROP TRIGGER IF EXISTS reservation_test_guard ON reservations");
+        jdbc.execute("DROP FUNCTION IF EXISTS reservation_test_guard()");
+        clients.forEach(HttpClient::close);
     }
 
     @Test void createsOwnedActiveReservationAndReturnsContractAfterCommit() throws Exception {
@@ -118,6 +128,7 @@ class ReservationCreateApiTest {
     @Test void anonymousRequiresLoginAndStateChangesRequireCsrf() throws Exception {
         long room = room(4, "ACTIVE");
         var client = HttpClient.newBuilder().cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
+        clients.add(client);
         var csrf = call(client, "GET", "/api/v1/auth/csrf", null, null);
         assertProblem(post(new Actor(client, value(csrf, "$.token"), 0), booking(room)), 401, "AUTHENTICATION_REQUIRED");
         var actor = user("USER");
@@ -165,6 +176,161 @@ class ReservationCreateApiTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM reservations WHERE status='ACTIVE'", Long.class)).isEqualTo(1);
     }
 
+    @ParameterizedTest @org.junit.jupiter.params.provider.ValueSource(ints = {2, 10})
+    void concurrentBookingsOfOneRoomProduceExactlyOneWinner(int requests) throws Exception {
+        long room = room(4, "ACTIVE");
+        var work = new ArrayList<Callable<HttpResponse<String>>>();
+        for (int i = 0; i < requests; i++) {
+            Actor actor = user("USER"); work.add(() -> post(actor, booking(room)));
+        }
+        var responses = concurrent(work);
+        assertThat(responses.stream().filter(response -> response.statusCode() == 201)).hasSize(1);
+        for (var response : responses) if (response.statusCode() != 201) assertProblem(response, 409, "RESERVATION_CONFLICT");
+        assertThat(count()).isEqualTo(1);
+        assertNoActiveOverlap();
+    }
+
+    @Test void sameMemberBookingDifferentRoomsHasOneWinnerAndOneMemberConflict() throws Exception {
+        Actor actor = user("USER"); long a = room(4, "ACTIVE"), b = room(4, "ACTIVE");
+        var responses = concurrent(List.of(() -> post(actor, booking(a)), () -> post(actor, booking(b))));
+        assertThat(responses.stream().filter(response -> response.statusCode() == 201)).hasSize(1);
+        for (var response : responses) if (response.statusCode() != 201) assertProblem(response, 409, "MEMBER_RESERVATION_CONFLICT");
+        assertThat(count()).isEqualTo(1); assertNoActiveOverlap();
+    }
+
+    @Test void differentMembersCanBookDifferentRoomsConcurrently() throws Exception {
+        var a = user("USER"); var b = user("USER"); long one = room(4, "ACTIVE"), two = room(4, "ACTIVE");
+        var responses = concurrent(List.of(() -> post(a, booking(one)), () -> post(b, booking(two))));
+        assertThat(responses).allSatisfy(response -> assertThat(response.statusCode()).isEqualTo(201));
+        assertThat(count()).isEqualTo(2); assertNoActiveOverlap();
+    }
+
+    @Test void anotherMemberAndRoomProgressWhileOneRoomIsLocked() throws Exception {
+        var first = user("USER"); var second = user("USER"); long a = room(4, "ACTIVE"), b = room(4, "ACTIVE");
+        try (var connection = dataSource.getConnection(); var workers = Executors.newSingleThreadExecutor()) {
+            hold(connection, a);
+            var waiting = workers.submit(() -> post(first, booking(a)));
+            awaitBlocked();
+            assertThat(post(second, booking(b)).statusCode()).isEqualTo(201);
+            assertThat(waiting.isDone()).isFalse();
+            connection.commit();
+            assertThat(waiting.get(10, TimeUnit.SECONDS).statusCode()).isEqualTo(201);
+        }
+        assertThat(count()).isEqualTo(2);
+    }
+
+    @Test void waitingBookingRechecksClockAfterRoomLock() throws Exception {
+        var actor = user("USER"); long room = room(4, "ACTIVE");
+        var response = releaseAfterChange(actor, room, connection -> clock.now.set(Instant.parse("2027-01-05T01:00:00Z")));
+        assertProblem(response, 400, "INVALID_RESERVATION_TIME"); assertThat(count()).isZero();
+    }
+
+    @ParameterizedTest @org.junit.jupiter.params.provider.ValueSource(strings = {"inactive", "capacity", "closure"})
+    void waitingBookingRechecksRoomAndClosureChanges(String change) throws Exception {
+        var actor = user("USER"); long room = room(4, "ACTIVE");
+        var response = releaseAfterChange(actor, room, connection -> {
+            String sql = switch (change) {
+                case "inactive" -> "UPDATE rooms SET status='INACTIVE' WHERE id=" + room;
+                case "capacity" -> "UPDATE rooms SET capacity=1 WHERE id=" + room;
+                default -> "INSERT INTO closures(room_id,created_by,start_at,end_at,reason,status) VALUES (" + room + "," + actor.id()
+                        + ",'2027-01-05T01:00:00Z','2027-01-05T02:00:00Z','잠금 계약 가상 점검','ACTIVE')";
+            };
+            try (var statement = connection.createStatement()) { statement.executeUpdate(sql); }
+        });
+        assertProblem(response, 409, switch (change) {
+            case "inactive" -> "ROOM_INACTIVE"; case "capacity" -> "ROOM_CAPACITY_EXCEEDED"; default -> "RESERVATION_CONFLICT";
+        });
+        assertThat(count()).isZero();
+    }
+
+    @Test void realLockTimeoutIs503AndDoesNotStoreReservation() throws Exception {
+        var actor = user("USER"); long room = room(4, "ACTIVE");
+        try (var connection = dataSource.getConnection()) {
+            hold(connection, room);
+            assertProblem(post(actor, booking(room)), 503, "SERVICE_TEMPORARILY_UNAVAILABLE");
+            connection.rollback();
+        }
+        assertThat(count()).isZero();
+    }
+
+    @ParameterizedTest @org.junit.jupiter.params.provider.ValueSource(strings = {"room", "member"})
+    void actualExclusionFailureDuringInsertRollsBackAndUsesSpecificConflict(String constraint) throws Exception {
+        var actor = user("USER"); var other = user("USER"); long a = room(4, "ACTIVE"), b = room(4, "ACTIVE");
+        long innerMember = constraint.equals("room") ? other.id() : actor.id();
+        long innerRoom = constraint.equals("room") ? a : b;
+        trigger("IF pg_trigger_depth()=1 THEN INSERT INTO reservations(member_id,room_id,start_at,end_at,attendee_count,status) VALUES ("
+                + innerMember + "," + innerRoom + ",NEW.start_at,NEW.end_at,1,'ACTIVE'); END IF;");
+        assertProblem(post(actor, booking(a)), 409, constraint.equals("room") ? "RESERVATION_CONFLICT" : "MEMBER_RESERVATION_CONFLICT");
+        assertThat(count()).isZero();
+    }
+
+    @ParameterizedTest @MethodSource("databaseFailures")
+    void databaseFailuresAreMappedWithoutSqlLeakOrPartialWrite(String state, int status, String code) throws Exception {
+        var actor = user("USER"); long room = room(4, "ACTIVE");
+        trigger("RAISE EXCEPTION 'sensitive-sql-fixture' USING ERRCODE='" + state + "', CONSTRAINT='unrecognized_guard';");
+        var response = post(actor, booking(room));
+        assertProblem(response, status, code);
+        assertThat(response.body()).doesNotContain("sensitive-sql-fixture", "unrecognized_guard", state);
+        assertThat(count()).isZero();
+    }
+    static java.util.stream.Stream<Arguments> databaseFailures() {
+        return java.util.stream.Stream.of(Arguments.of("40P01", 503, "SERVICE_TEMPORARILY_UNAVAILABLE"),
+                Arguments.of("23514", 500, "INTERNAL_SERVER_ERROR"), Arguments.of("P0001", 500, "INTERNAL_SERVER_ERROR"));
+    }
+
+    @Test void deferredCommitFailureNeverReturns201AndRollsBackInsertedRow() throws Exception {
+        var actor = user("USER"); long room = room(4, "ACTIVE");
+        jdbc.execute("CREATE FUNCTION reservation_test_guard() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'deferred-sensitive-fixture' USING ERRCODE='P0001'; END $$");
+        jdbc.execute("CREATE CONSTRAINT TRIGGER reservation_test_guard AFTER INSERT ON reservations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reservation_test_guard()");
+        var response = post(actor, booking(room));
+        assertProblem(response, 500, "INTERNAL_SERVER_ERROR");
+        assertThat(response.body()).doesNotContain("deferred-sensitive-fixture");
+        assertThat(count()).isZero();
+    }
+
+    void trigger(String body) {
+        jdbc.execute("CREATE FUNCTION reservation_test_guard() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN " + body + " RETURN NEW; END $$");
+        jdbc.execute("CREATE TRIGGER reservation_test_guard BEFORE INSERT ON reservations FOR EACH ROW EXECUTE FUNCTION reservation_test_guard()");
+    }
+    List<HttpResponse<String>> concurrent(List<Callable<HttpResponse<String>>> requests) throws Exception {
+        var ready = new CountDownLatch(requests.size()); var go = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(requests.size())) {
+            var futures = new ArrayList<Future<HttpResponse<String>>>();
+            for (var request : requests) futures.add(pool.submit(() -> { ready.countDown(); go.await(); return request.call(); }));
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue(); go.countDown();
+            var responses = new ArrayList<HttpResponse<String>>();
+            for (var future : futures) responses.add(future.get(15, TimeUnit.SECONDS));
+            return responses;
+        }
+    }
+    void hold(Connection connection, long room) throws Exception {
+        connection.setAutoCommit(false);
+        try (var statement = connection.prepareStatement("SELECT id FROM rooms WHERE id=? FOR UPDATE")) {
+            statement.setLong(1, room); statement.executeQuery().close();
+        }
+    }
+    HttpResponse<String> releaseAfterChange(Actor actor, long room, Change change) throws Exception {
+        try (var connection = dataSource.getConnection(); var worker = Executors.newSingleThreadExecutor()) {
+            hold(connection, room);
+            var result = worker.submit(() -> post(actor, booking(room)));
+            awaitBlocked(); change.run(connection); connection.commit();
+            return result.get(10, TimeUnit.SECONDS);
+        }
+    }
+    void awaitBlocked() throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (System.nanoTime() < deadline) {
+            int waiting = jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND cardinality(pg_blocking_pids(pid))>0", Integer.class);
+            if (waiting > 0) return;
+            Thread.sleep(10);
+        }
+        throw new AssertionError("실제 DB의 예약 요청 잠금 대기를 관찰하지 못했습니다.");
+    }
+    void assertNoActiveOverlap() {
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reservations a JOIN reservations b ON a.id<b.id AND a.status='ACTIVE' AND b.status='ACTIVE' AND (a.room_id=b.room_id OR a.member_id=b.member_id) AND a.start_at<b.end_at AND a.end_at>b.start_at", Long.class)).isZero();
+    }
+    @FunctionalInterface interface Change { void run(Connection connection) throws Exception; }
+
     long count() { return jdbc.queryForObject("SELECT count(*) FROM reservations", Long.class); }
     void assertProblem(HttpResponse<String> response, int status, String code) {
         assertThat(response.statusCode()).isEqualTo(status);
@@ -191,6 +357,7 @@ class ReservationCreateApiTest {
         long id = jdbc.queryForObject("INSERT INTO members(email,password_hash,name,role) VALUES (?, ?, '가상회원', ?) RETURNING id",
                 Long.class, email, hash, role);
         var client = HttpClient.newBuilder().cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
+        clients.add(client);
         var csrf = call(client, "GET", "/api/v1/auth/csrf", null, null);
         var login = call(client, "POST", "/api/v1/auth/login", json.writeValueAsString(Map.of("email", email, "password", PASSWORD)), value(csrf, "$.token"));
         assertThat(login.statusCode()).isEqualTo(200);
