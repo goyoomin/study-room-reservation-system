@@ -56,3 +56,26 @@ HTTP 400 매핑, 잘못된 JSON·오프셋 없는 문자열 거절, 인증·권�
 동시 예약·제한 경합, 예약 화면·E2E는 이 작업에서 미구현·미실행이다.
 적용된 Flyway·공통 Entity·의존성·보안·프론트는 변경하지 않았다.
 기존 미커밋 초안·개발 DB·실행 중인 서버를 보존했고 배포·운영 DB 변경은 수행하지 않았다.
+
+## PR #17 리뷰 반영 — 2026-12-15 UTC
+
+고유민의 [리뷰](https://github.com/goyoomin/study-room-reservation-system/pull/17#pullrequestreview-6335334325)는
+추가 차단 결함 없이 최신 dev 반영과 재검증을 요청했다. dev `243af0b71fd2f5f7efbb1cb86ff41f48d3b41fc6`를
+개인 브랜치에 충돌 없이 병합한 커밋 `2ac0925f62c1fee2717ccc04a9c498363db477fd`를 검증했다.
+시간 검증기·기존 테스트·기본 정책은 변경하지 않았으며 A04 룸 조회와 A07 공통 잠금을 함께 실행한다.
+
+환경: Linux ARM64, Java 21.0.13.1+2/Gradle 9.9.3, Node 24.22.2/npm 11.19.1,
+전용 Rootless Docker, 고정 PostgreSQL 17.12. 실제 DB 연결은 Testcontainers를 사용했다.
+
+| 시각 UTC | 명령/범위 | 실제 결과 |
+|---|---|---|
+| 04:26~04:27 | `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain` 첫 실행 | 룸 조회 테스트 DB 기동 실패. RootlessKit의 임시 호스트 포트 32798이 이미 사용 중이었으며 98건 중 초기화 실패 1건. 성공으로 세지 않음 |
+| 04:28:19~04:28:48 | 같은 소스·같은 전체 명령 재실행 | 실제 PG 포함 106건 성공, 실패·오류·skip 0, 실행 JAR 생성 |
+| 04:27~04:28 | frontend의 `npm ci --no-fund`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` | Node 4 + Vitest 7 성공, 타입·린트·빌드 성공 |
+| 문서 정리 전 | `python3 scripts/validate_docs.py`, `python3 -m unittest discover -s scripts/tests -q` | OpenAPI·계약 사례 16건·문서 링크 및 PR 규칙 7건 성공 |
+| 최신 dev와 diff 비교 | Flyway·의존성·보안·프론트 | 이 PR 자체 변경 없음 |
+
+첫 실패의 포트를 강제 종료하거나 기존 서버를 변경하지 않았다. 새 Testcontainers가 다음 실행에서 정상 기동했다.
+브라우저 E2E는 이 시간 코어 PR에서 실행하지 않았다. 정책/Clock 어댑터·잠금 후 현재 시각 재검증·실제 생성/동시성/API/화면은
+후속 범위이며 이 결과를 전체 A07 완료로 해석하지 않는다. 원격 CI는 push 후 동일 head에서 확인해 PR 답신에 기록한다.
+고유민 재승인·병합은 아직 수행되지 않았다.
