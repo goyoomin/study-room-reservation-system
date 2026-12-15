@@ -17,7 +17,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CsrfException;
 import tools.jackson.databind.ObjectMapper;
 
-/** A03 인증 구현 전에는 health 이외 경로를 열지 않는다. */
+/** 인증 전에도 운영 상태와 공개 룸 조회만 허용한다. */
 @Configuration(proxyBeanMethods = false)
 public class BootstrapSecurityConfiguration {
     @Bean
@@ -25,6 +25,7 @@ public class BootstrapSecurityConfiguration {
         return http
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET, "/api/v1/ops/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/rooms", "/api/v1/rooms/{roomId}").permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, error) -> writeProblem(mapper, request, response,
