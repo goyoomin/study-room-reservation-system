@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminReservationsPage } from './AdminReservationsPage'
 import { createAdminReservationsApi, parseFilters } from './api'
 import { authApi } from '../../auth/api'
-import { memberKey } from '../../auth/session'
+import { AuthNavigation } from '../../auth/AuthPages'
+import { adminReservationsApi } from './api'
+import { memberKey, replaceSession } from '../../auth/session'
 
 vi.mock('../../auth/api', async original => ({ ...await original<typeof import('../../auth/api')>(), authApi: { me: vi.fn() } }))
 const admin={id:'1',name:'가상운영자',email:'admin@example.test',role:'ADMIN' as const,createdAt:'2027-01-01T00:00:00Z',updatedAt:'2027-01-01T00:00:00Z'}
@@ -134,5 +136,48 @@ describe('운영자 현황 화면',()=>{
     vi.stubGlobal('fetch',vi.fn().mockResolvedValue(response(page([{...row,startAt:'2020-01-05T01:00:00Z',endAt:'2020-01-05T02:00:00Z'}, {...row,id:'8',status:'CANCELLED',cancelledAt:'2027-01-02T00:00:00Z',cancelledBy:'5'}]))))
     setup();expect(await screen.findByText('종료 · 방문 여부 미확인')).toBeVisible()
     expect(screen.getByText('취소',{selector:'strong'})).toBeVisible();expect(screen.getByText(/취소 시각/)).toBeVisible()
+  })
+})
+
+
+describe('운영 검색 화면을 닫은 뒤 세션 재확인',()=>{
+  it.each([null,{...admin,role:'USER' as const},{...admin,id:'2'}])('auth/me 변경은 이전 개인정보 캐시도 제거한다: %j',async target=>{
+    const {client,unmount}=setup();await screen.findByText('가상예약자')
+    const oldKey=client.getQueriesData({queryKey:['admin','reservations']})[0][0]
+    unmount()
+    expect(client.getQueryData(oldKey)).toBeDefined()
+    vi.mocked(authApi.me).mockResolvedValue(target)
+    render(<QueryClientProvider client={client}><MemoryRouter><AuthNavigation/></MemoryRouter></QueryClientProvider>)
+    await act(async()=>{await client.invalidateQueries({queryKey:memberKey})})
+    await waitFor(()=>expect(client.getQueryData(memberKey)).toEqual(target))
+    expect(client.getQueryState(oldKey)).toBeUndefined()
+  })
+  it('화면 밖에서 진행 중인 이전 운영자 요청도 취소하고 늦은 응답을 저장하지 않는다',async()=>{
+    const {client,unmount}=setup();await screen.findByText('가상예약자');unmount()
+    let signal!:AbortSignal,resolve!:(v:Response)=>void
+    vi.stubGlobal('fetch',vi.fn().mockImplementation((_path:string,init:RequestInit)=>{
+      signal=init.signal as AbortSignal;return new Promise<Response>(r=>{resolve=r})
+    }))
+    const key=['admin','reservations',admin.id,'background']
+    const pending=client.fetchQuery({queryKey:key,queryFn:({signal})=>adminReservationsApi.list(parseFilters({}),signal)}).catch(()=>undefined)
+    vi.mocked(authApi.me).mockResolvedValue(null)
+    render(<QueryClientProvider client={client}><MemoryRouter><AuthNavigation/></MemoryRouter></QueryClientProvider>)
+    await act(async()=>{await client.invalidateQueries({queryKey:memberKey})})
+    expect(signal.aborted).toBe(true)
+    await act(async()=>{resolve(response(page()));await pending})
+    expect(client.getQueryState(key)).toBeUndefined()
+  })
+  it('취소된 옛 인증 응답은 새 로그인 계정의 결과를 제거하지 않는다',async()=>{
+    const {client,unmount}=setup();await screen.findByText('가상예약자');unmount()
+    let resolve!:(v:typeof admin|null)=>void
+    vi.mocked(authApi.me).mockImplementation(()=>new Promise(r=>{resolve=r}))
+    render(<QueryClientProvider client={client}><MemoryRouter><AuthNavigation/></MemoryRouter></QueryClientProvider>)
+    const pending=client.invalidateQueries({queryKey:memberKey})
+    await waitFor(()=>expect(resolve).toBeDefined())
+    await act(async()=>{await replaceSession(client,{...admin,id:'2'})})
+    const key=['admin','reservations','2',{}];client.setQueryData(key,page([{...row,memberName:'새 계정 예약자'}]))
+    await act(async()=>{resolve(null);await pending})
+    expect(client.getQueryData(memberKey)).toMatchObject({id:'2'})
+    expect(client.getQueryData(key)).toBeDefined()
   })
 })
