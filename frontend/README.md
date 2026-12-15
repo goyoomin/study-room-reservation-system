@@ -56,3 +56,7 @@ CSRF 토큰은 메모리에만 보관하고 로그인/로그아웃 후 다시 �
 `npm test`는 기존4개 서버/프록시 검사와 Vitest API/화면 검사를 함께 수행합니다.
 실제 DB·브라우저·별도 관리 JVM 검증은 루트의 `python3 backend/scripts/verify_auth_e2e.py`로 실행합니다.
 준비·범위·관리 명령은 [A03 문서](../docs/a03-auth.md), 결과는 [검증 기록](../docs/test-results/a03-auth.md)을 확인합니다.
+
+`integration-test`는 격리된 실제 PostgreSQL에서 인증 및 공개 룸 이동 5건과,
+별도 모의 API의 룸 반응형 검사 6건을 순서대로 실행합니다. 회원·룸 화면은 하나의 라우터와 QueryClient를 사용하며,
+로그인/로그아웃 때 계정 메뉴를 즉시 갱신하고 이전 계정의 다른 캐시를 제거합니다.

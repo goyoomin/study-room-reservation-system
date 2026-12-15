@@ -63,3 +63,53 @@ HTTP 검증은 정규화/Unicode DB 기준·암호 바이트 경계·role 삽입
 Git 작성자는 송원진/raccoon0120-swj로 확인했고 staged52개 파일의 개인 AI설정/환경파일 제외 및 비밀 패턴 검사를 통과했다.
 기존 미추적 A02 초안·Jupyter 체크포인트는 보존했다. V001~V004와 backend 의존성 lock은 변경하지 않았다.
 원격 CI는 PR 생성 후 같은 head에서 별도로 확인하고 결과를 PR 본문과 작업 보고에 남긴다.
+
+## PR #10 리뷰 반영·룸 통합 재검증 — 2026-12-15 UTC
+
+고유민의 [수정 요청](https://github.com/goyoomin/study-room-reservation-system/pull/10#pullrequestreview-6334148814)을
+원본 PR에서 실제 PostgreSQL·HTTP로 확인했다. 새 `securityProblemIncludesRequiredFieldsWithoutQueryString` 검사는
+`$.type` 경로의 `PathNotFoundException`으로 먼저 실패했다. 공통 `ProblemWriter`에 `about:blank` 타입을 명시한
+수정 커밋 `246b2f6`에서 인증 HTTP 9건이 통과했다.
+
+공통 HTTP 단언은 type/title/status/detail/instance/code/message/fieldErrors/traceId를 함께 확인한다.
+기존의 잘못된 입력 400, 미인증·인증 실패 401, CSRF·권한 부족 403, 이메일 중복 409, 요청 제한 429와
+세션 철회 응답에도 같은 검사를 적용하며 HTTP 상태·오류 코드·민감정보 미노출 검사를 유지한다.
+쿼리 문자열이 instance 및 본문에 포함되지 않는 검사도 추가했다.
+
+dev `243af0b71fd2f5f7efbb1cb86ff41f48d3b41fc6`를 개인 브랜치에 반영했다. 보안·README·package/lock·App·Vitest의
+6개 충돌 파일에서 양쪽 기능을 보존한 통합 커밋은 `68ca8684018b3be08cff735c7bb7eebdf6209c2f`다.
+서버 세션·CSRF·권한 철회와 공개 룸 GET, 단일 QueryClientProvider 및 인증/룸 라우트를 유지했다.
+최신 dev lock을 기준으로 npm을 실행해 기존 고정 의존성을 유지하고 A03의 React Hook Form만 추가했다.
+룸 모의 응답을 `/auth/me`와 분리했으며, 초기 통합의 Vitest 5건 실패를 보완한 뒤 기존 단언을 모두 통과했다.
+공개 가용성 GET을 막던 과거 골격 기대값은 미인증 운영 API 차단 검사로 바꿨다.
+
+### 실제 브라우저 추가 검증에서 발견한 문제
+
+단순 인증 3건은 통과했지만, 실제 룸→인증→룸→내 계정을 이동하는 새 데스크톱·모바일 2건은
+상단 메뉴가 비로그인 상태로 남아 실패했다. 로그인/로그아웃의 `client.clear()`가 구독 중인 회원 쿼리도 제거해,
+새 계정 화면과 기존 상단 메뉴가 다른 쿼리를 보던 문제다. 화면 테스트에서도 두 전환의 메뉴 갱신 실패를 재현했다.
+
+`replaceSession`은 진행 중 쿼리를 취소하고 회원 쿼리 구독을 유지한 채 결과를 교체하며, 다른 쿼리와 mutation 캐시는
+제거한다. 이전 계정 예약 캐시 제거 단언도 유지한다. 수정 커밋 `9573f634f2397ae4020b1e54d3fcc6f9350212a8`에서
+같은 브라우저 5건이 모두 통과했다. 새 브라우저 검사는 격리된 임시 DB에만 가상 룸을 넣으며 실제 개발 DB를 사용하지 않는다.
+
+### 실행 환경과 결과
+
+Linux ARM64, Java 21.0.13.1+2/Gradle 9.9.3/Boot 4.1.3, Node 24.22.2/npm 11.19.1,
+전용 Rootless Docker, 고정 PostgreSQL 17.12, Playwright 1.65.2/Chromium 159.
+Docker 접속 및 Chromium 라이브러리·폰트는 로컬 환경변수로 지정했다. 기존 서버·미리보기는 유지했다.
+
+| 시각 UTC | 명령/소스 | 실제 결과 |
+|---|---|---|
+| 04:25 | 실제 HTTP의 누락 type 회귀 → 보완 후 AuthApiTest | 먼저 1건 실패, 보완 후 인증 9건 성공 |
+| 04:28:48~04:29:34 | `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain`, `68ca868` | 실제 PG 포함 85건 성공, 실패·오류·skip 0, JAR 생성. 이후 Java 제품·테스트·서버 의존성 변경 없음 |
+| 04:30~04:32 | `python3 backend/scripts/verify_auth_e2e.py`, `3f8a198` | 기존 인증 3건 성공·새 룸 이동 2건 실패. 실패를 숨기지 않음 |
+| 04:32~04:33 | 메뉴 회귀 단언 추가 → 캐시 전환 보완 | 수정 전 로그인/로그아웃 2건 실패, 최종 Node 4 + Vitest 18 성공 |
+| 04:33 | frontend의 `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` | 모두 성공. 중간 회귀 테스트의 잘못된 타입 옵션은 제거 후 재검증 |
+| 04:33~04:34 | `python3 backend/scripts/verify_auth_e2e.py`, `9573f63` | 실제 DB/JAR/Vite·Jupyter 하위 경로·별도 관리 JVM·데스크톱/모바일 5건 성공, 19.1초 |
+| 04:34 | `npm run test:browser -- --workers=1` | 모의 API의 320/375/1280px 룸 목록·상세 6건 성공 |
+| 04:34 | `python3 backend/scripts/verify_compose.py` | 정상 DB·오류 로그 값 미노출·기존 볼륨 암호 불일치 감지 3건 성공 |
+
+`integration-test`에 기존 실제 E2E 5건 뒤 모의 룸 반응형 6건 실행을 추가했다. 타입·문서 검사와 CI 구성 확인은
+문서 정리 후 다시 수행하며, 원격 CI 결과는 push 후 같은 head를 확인해 PR 답신에 기록한다.
+실제 학교 SSO·Windows 실기기·운영 HTTPS는 미실행이다. 고유민 재승인·PR 병합·배포는 수행하지 않는다.
