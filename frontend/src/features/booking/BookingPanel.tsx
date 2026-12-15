@@ -8,7 +8,7 @@ import './booking.css'
 
 type Props = { roomId: string; roomName: string; capacity: number; bookingPolicy: BookingPolicy;
   slots: { startAt: string; endAt: string }[]; selectedStart: string | null;
-  onBusy: (busy: boolean) => void; onBooked: (reservation: Receipt) => void }
+  onBusy: (busy: boolean) => void; onBooked: (reservation: Receipt) => void; refreshing?: boolean }
 function time(value: string, zone: string) {
   return new Intl.DateTimeFormat('ko-KR', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(value))
 }
@@ -57,7 +57,7 @@ function AuthenticatedBooking({ memberId, ...props }: Props & { memberId: string
     <h3 id="booking-heading">예약 신청</h3>
     {mutation.isError && <p role="alert" className="booking-notice">{mutation.error instanceof BookingApiError ? mutation.error.message : '예약 요청을 확인하지 못했습니다.'}</p>}
     {props.selectedStart && ends.length > 0 ? <BookingForm key={props.selectedStart} {...props} selectedStart={props.selectedStart} ends={ends}
-      pending={mutation.isPending} submit={input => { if (submitting.current) return; submitting.current = true; mutation.mutate(input) }} />
+      pending={mutation.isPending} submit={input => { if (props.refreshing || submitting.current) return; submitting.current = true; mutation.mutate(input) }} />
       : <p>예약할 수 있는 시작 시간을 다시 선택해 주세요.</p>}
   </section>
 }
@@ -69,6 +69,7 @@ function BookingForm({ ends, pending, submit, ...props }: Props & { selectedStar
   const end = ends.includes(endAt) ? endAt : ends[0]
   function send(event: FormEvent) {
     event.preventDefault()
+    if (pending || props.refreshing) return
     const attendeeCount = Number(count)
     if (!Number.isInteger(attendeeCount) || attendeeCount < 1 || attendeeCount > props.capacity || attendeeCount > 100 || !end) {
       setError('신청 인원을 확인해 주세요.'); return
@@ -76,7 +77,7 @@ function BookingForm({ ends, pending, submit, ...props }: Props & { selectedStar
     setError(''); submit({ roomId: props.roomId, startAt: props.selectedStart, endAt: end, attendeeCount })
   }
   return <form onSubmit={send} noValidate>
-    <fieldset disabled={pending}><legend className="auth-sr-only">예약 신청 정보</legend>
+    <fieldset disabled={pending || props.refreshing}><legend className="auth-sr-only">예약 신청 정보</legend>
       <p>시작 {time(props.selectedStart, props.bookingPolicy.timezone)}</p>
       <label htmlFor="booking-end">종료 시간</label>
       <select id="booking-end" value={end} onChange={event => setEndAt(event.target.value)}>{ends.map(value =>

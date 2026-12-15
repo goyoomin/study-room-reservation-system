@@ -7,6 +7,7 @@ import { availableEnds, bookingApi, BookingApiError, createBookingApi } from './
 import { memberKey } from '../auth/session'
 import { authApi } from '../auth/api'
 import { RoomDetailPage } from '../rooms/RoomDetailPage'
+import { AvailabilityPanel } from '../availability/AvailabilityPanel'
 
 vi.mock('../auth/api', async original => ({ ...await original<typeof import('../auth/api')>(), authApi: { me: vi.fn() } }))
 const member = { id: '7', name: '가상회원', email: 'booking@example.test', role: 'USER' as const,
@@ -72,6 +73,52 @@ describe('예약 요청 API', () => {
 })
 
 describe('예약 신청 화면', () => {
+  it('동일 슬롯을 재조회하는 동안 종료 시간·인원을 유지하고 전송만 막는다', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(memberKey, member)
+    let reads = 0
+    let finish!: (value: Response) => void
+    const data = { roomId: input.roomId, date: '2027-01-05', bookingPolicy: policy, serverNow: '2027-01-04T23:00:00Z', slots }
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => ++reads === 1 ? Promise.resolve(response(data))
+      : new Promise<Response>(resolve => { finish = resolve })))
+    const create = vi.spyOn(bookingApi, 'create').mockResolvedValue({ ...result, endAt: '2027-01-05T02:00:00Z', attendeeCount: 3 })
+    render(<QueryClientProvider client={client}><MemoryRouter><AvailabilityPanel roomId={input.roomId} bookingPolicy={policy}
+      serverNow={data.serverNow} onReloadPolicy={() => undefined} room={{ name: result.roomName, capacity: 4 }} />
+    </MemoryRouter></QueryClientProvider>)
+    fireEvent.click(await screen.findByRole('button', { name: '10:00 ~ 10:30 이용 가능' }))
+    fireEvent.change(screen.getByLabelText('종료 시간'), { target: { value: '2027-01-05T02:00:00Z' } })
+    fireEvent.change(screen.getByLabelText('신청 인원'), { target: { value: '3' } })
+    act(() => { void client.invalidateQueries({ queryKey: ['availability', input.roomId] }) })
+    await waitFor(() => expect(client.isFetching({ queryKey: ['availability', input.roomId] })).toBe(1))
+    expect(screen.getByLabelText('종료 시간')).toHaveValue('2027-01-05T02:00:00Z')
+    expect(screen.getByLabelText('신청 인원')).toHaveValue(3)
+    expect(screen.getByRole('button', { name: '예약 신청' })).toBeDisabled()
+    await act(async () => { finish(response(data)) })
+    await waitFor(() => expect(screen.getByRole('button', { name: '예약 신청' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: '예약 신청' }))
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ ...input, endAt: '2027-01-05T02:00:00Z', attendeeCount: 3 }, member.id))
+  })
+  it.each([503, 404])('201 후 룸 재조회가 %s여도 확정 결과·번호를 유지한다', async status => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(memberKey, member)
+    let roomReads = 0
+    vi.spyOn(bookingApi, 'create').mockResolvedValue(result)
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/availability')) return Promise.resolve(response({ roomId: input.roomId, date: '2027-01-05',
+        bookingPolicy: policy, serverNow: '2027-01-04T23:00:00Z', slots }))
+      if (++roomReads > 1) return Promise.resolve(response({ code: status === 404 ? 'ROOM_NOT_FOUND' : 'SERVICE_TEMPORARILY_UNAVAILABLE' }, status))
+      return Promise.resolve(response({ id: input.roomId, name: result.roomName, location: '2층', capacity: 4, description: null,
+        status: 'ACTIVE', createdAt: member.createdAt, updatedAt: member.updatedAt, bookingPolicy: policy, serverNow: '2027-01-04T23:00:00Z' }))
+    }))
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/rooms/${input.roomId}`]}><Routes>
+      <Route path="/rooms/:roomId" element={<RoomDetailPage />} />
+    </Routes></MemoryRouter></QueryClientProvider>)
+    fireEvent.click(await screen.findByRole('button', { name: '10:00 ~ 10:30 이용 가능' }))
+    fireEvent.click(screen.getByRole('button', { name: '예약 신청' }))
+    await waitFor(() => expect(client.getQueryState(['room', input.roomId])?.status).toBe('error'))
+    expect(screen.getByRole('heading', { name: '예약이 완료되었습니다' })).toBeVisible()
+    expect(screen.getByText(result.id)).toBeVisible()
+  })
   it('정책 날짜가 바뀌어도 확정 결과를 보존하고 로그아웃 후에는 지운다', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(memberKey, member)

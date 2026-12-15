@@ -19,7 +19,8 @@ export function AvailabilityPanel({ roomId, bookingPolicy, serverNow, onReloadPo
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= first && date <= last
   const times = useQuery({ queryKey: ['availability', roomId, date],
     queryFn: ({ signal }) => availabilityApi.get(roomId, date, signal), enabled: valid,
-    retry: false, staleTime: 0, refetchOnMount: 'always', refetchInterval: 30_000 })
+    retry: false, staleTime: 0, refetchOnMount: 'always', refetchInterval: bookingPending ? false : 30_000,
+    refetchOnWindowFocus: !bookingPending })
   const policyChanged = times.isSuccess && !times.isFetching &&
     (facilityDate(times.data.serverNow, times.data.bookingPolicy.timezone) !== first ||
       JSON.stringify(times.data.bookingPolicy) !== JSON.stringify(bookingPolicy))
@@ -28,7 +29,7 @@ export function AvailabilityPanel({ roomId, bookingPolicy, serverNow, onReloadPo
   if (selectedStart && times.isSuccess && !times.isFetching && !times.data.slots.some(slot => slot.startAt === selectedStart)) {
     setSelectedStart(null)
   }
-  const selected = times.isSuccess && !times.isFetching ? times.data.slots.find(slot => slot.startAt === selectedStart) : undefined
+  const selected = times.data?.slots.find(slot => slot.startAt === selectedStart)
   const formatter = new Intl.DateTimeFormat('ko-KR', { timeZone: bookingPolicy.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   const label = (slot: { startAt: string; endAt: string }) => `${formatter.format(new Date(slot.startAt))} ~ ${formatter.format(new Date(slot.endAt))}`
   function chooseDate(value: string) { setDate(value); setSelectedStart(null) }
@@ -60,7 +61,8 @@ export function AvailabilityPanel({ roomId, bookingPolicy, serverNow, onReloadPo
       {selected && <p role="status" className="availability-selection">선택한 시간: {label(selected)}</p>}
     </>}
     {room && valid && <BookingPanel key={date} roomId={roomId} roomName={room.name} capacity={room.capacity} bookingPolicy={bookingPolicy}
-      slots={times.data?.slots ?? []} selectedStart={selected?.startAt ?? null} onBusy={setBookingPending} onBooked={onBooked ?? ignoreReceipt} />}
+      slots={times.data?.slots ?? []} selectedStart={selected?.startAt ?? null} refreshing={!times.isSuccess || times.isFetching}
+      onBusy={setBookingPending} onBooked={onBooked ?? ignoreReceipt} />}
     <p className="availability-hint">시간 선택만으로 예약이 확정되지는 않습니다. 예약 신청 시 가능 여부를 다시 확인합니다.</p>
   </section>
 }
