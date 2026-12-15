@@ -26,7 +26,7 @@ function ReservationSearch({memberId}:{memberId:string}){
     if(errorStatus===401){void replaceSession(client,null);return}
     if(errorStatus===403){void client.cancelQueries({queryKey:['admin','reservations']}).then(()=>{setBlocked(true);client.removeQueries({queryKey:['admin','reservations']});return client.invalidateQueries({queryKey:memberKey})})}
   },[client,errorStatus])
-  function search(event:FormEvent){event.preventDefault();try{const next=parseFilters({...draft,page:0,size:Number(draft.size)});setValidation('');setFilters(next)}catch{setValidation('검색 조건을 확인해 주세요. 시작일·종료일을 함께 입력하고 기간은 90일 이내로 선택해 주세요.')}}
+  function search(event:FormEvent){event.preventDefault();try{const next=parseFilters({...draft,page:0,size:Number(draft.size)});setValidation('');setFilters(next);void client.invalidateQueries({queryKey:['admin','reservations',memberId,next],exact:true})}catch{setValidation('검색 조건을 확인해 주세요. 시작일·종료일을 함께 입력하고 기간은 90일 이내로 선택해 주세요.')}}
   if(blocked||errorStatus===403)return <p role="alert">운영자 권한을 다시 확인해 주세요.</p>
   if(errorStatus===401)return <><p role="alert">다시 로그인해 주세요.</p><Link to="/login">로그인하기</Link></>
   const field=(name:keyof typeof initial)=>({value:draft[name],onChange:(e:ChangeEvent<HTMLInputElement|HTMLSelectElement>)=>setDraft(v=>({...v,[name]:e.target.value}))})

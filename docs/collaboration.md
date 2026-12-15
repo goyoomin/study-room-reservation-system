@@ -139,3 +139,13 @@ PR #8·#15가 병합된 dev `243af0b`를 개인 브랜치에 반영하고 보안
 A08의 조회/취소 담당은 고유민이고 A07은 생성 모델/응답만 제공한다. A08/A09 캐시는
 ['reservations'] / ['admin','reservations'] 접두사 무효화와 연결하도록 해당 구현 때 검토한다.
 선행10/12/17/19가 미병합이라 새 PR은 초안이며 최신 dev 동기화/회귀와 상대 승인이 남아 있다.
+
+### A09 운영자 예약 검색 공통 영향 (2026-12-15)
+
+송원진이 [이슈22](https://github.com/goyoomin/study-room-reservation-system/issues/22)에 착수 전 영향을 기록했다.
+미병합 선행PR21은 원본 커밋/기여를 보존해 개인 통합하고 초안PR로 제출한다. ADMIN 조회 API/DTO와 화면을 별도 경로에 추가한다.
+App의 `/admin/reservations` 라우트, ADMIN 메뉴, 실제 브라우저 실행기와 모바일 testMatch만 공통 연결한다.
+공통 라우터/UI 취합은 고유민으로 유지하고 A08/A06/A10 쓰기 경로·공통 Entity·스키마·Flyway·의존성/lock은 바꾸지 않는다.
+쿼리 캐시는 ['admin','reservations',회원ID,필터]이며 A07의 접두사 무효화와 연결한다. 세션 철회/권한 회수 시 결과와 캐시를 폐기한다.
+E2E 가상 운영자 생성은1회로 공유하되 대상 회원은 테스트마다 별개이며 실제 사용자·운영 권한을 변경하지 않는다.
+A09 구현·검증은 상대 승인/선행 병합과 별도이고 상세 [안내](admin-reservations.md)·[검증 기록](test-results/a09-admin-reservations.md)을 따른다.

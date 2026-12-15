@@ -75,6 +75,13 @@ describe('운영자 현황 화면',()=>{
     const url=new URL(vi.mocked(fetch).mock.calls.at(-1)![0] as string,'http://localhost')
     expect(Object.fromEntries(url.searchParams)).toEqual({startDate:'2027-01-05',endDate:'2027-01-05',roomId:'9007199254740993',status:'CANCELLED',sort:'createdAt,desc',page:'0',size:'20'})
   })
+  it('같은 조건으로 검색해도 서버의 최신 결과를 다시 조회한다',async()=>{
+    const fetcher=vi.fn().mockResolvedValueOnce(response(page())).mockResolvedValue(response(page([{...row,memberName:'갱신된 예약자'}])))
+    vi.stubGlobal('fetch',fetcher);setup();await screen.findByText('가상예약자')
+    fireEvent.click(screen.getByRole('button',{name:'검색'}))
+    expect(await screen.findByText('갱신된 예약자')).toBeVisible()
+    expect(screen.queryByText('가상예약자')).not.toBeInTheDocument()
+  })
   it('잘못된 날짜 한쪽 입력은 서버 검색을 보내지 않고 안내한다',async()=>{
     setup();await screen.findByText('가상예약자');const calls=vi.mocked(fetch).mock.calls.length
     fireEvent.change(screen.getByLabelText('시작일'),{target:{value:'2027-01-05'}});fireEvent.click(screen.getByRole('button',{name:'검색'}))
