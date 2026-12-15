@@ -10,12 +10,14 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "node --test tests/dev-server.test.mjs && vitest run",
+    "test:e2e": "playwright test",
     "test:browser": "playwright test --config=playwright.room.config.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-hook-form": "7.92.0",
     "react-router": "8.5.3",
     "zod": "4.6.7"
   },

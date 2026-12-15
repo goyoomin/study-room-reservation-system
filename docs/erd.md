@@ -151,6 +151,8 @@ READ COMMITTED, @Transactional, 룸은 PESSIMISTIC_WRITE(SELECT FOR UPDATE).
 
 별도 조회문은 잠금을 얻은 뒤 READ COMMITTED의 최신 커밋 데이터를 읽는다. 가용성 결과를 재사용하지 않는다.
 동일 회원이 다른 룸에 동시에 생성하면 룸 잠금만으로는 직렬화되지 않는다. 회원 배타 제약이 최종 방어선이다.
+A07-3 생성은 룸 다음에 회원 행도 잠가 동일 회원의 다른 룸 요청을 직렬화한다. 배타 제약은 그대로 유지하며
+역순 회원→룸 잠금을 도입하지 않는다. [생성 계약](reservation-create.md)과 [선택 이유](decisions.md)를 따른다.
 사전 조회가 모두 통과해도 INSERT/flush/commit에서 제약 위반이 날 수 있으므로 트랜잭션 **바깥 경계**에서
 SQLSTATE23P01과 내부 제약을 구별해 409 RESERVATION_CONFLICT / MEMBER_RESERVATION_CONFLICT /
 CLOSURE_CONFLICT로 매핑한다. 실패한 트랜잭션 안에서 쿼리를 계속하거나 201을 먼저 보내지 않는다.
@@ -165,7 +167,8 @@ CLOSURE_CONFLICT로 매핑한다. 실패한 트랜잭션 안에서 쿼리를 계
 이 명령은 룸을 잠그지 않아 룸 쓰기와의 역순 잠금을 피한다. 사용자의 세션은 로그인 시의 버전을 보관하고
 다음 인증 요청마다 DB 버전이 다르면 세션을 무효화·401 처리한다. 이미 처리 중인 요청을 소급 취소하는 것은 아니다.
 첫 ADMIN 생성 명령도 같은 관리 잠금 아래 이미 ADMIN이 있으면 거절하며 임의 계정의 ADMIN 승격 기능으로 재사용하지 않는다.
-명령 실행 OS/운영 인증 주체와 권한 확인 방법은 A03에서 구체화하고 단순 입력 actorId를 인증으로 믿지 않는다.
+A03 명령은 DB 자격 증명을 가진 허용 OS 작업자가 실행하며, 권한 변경에는 기존 ADMIN 이메일/비밀번호도 검증한다.
+최초 생성은 별도 명시 명령으로만 허용하고 입력 actorId를 받지 않는다. 상세는 [인증 안내](a03-auth.md)를 따른다.
 
 ## 인덱스·Flyway·선행 관계
 후보: reservations(member_id,start_at,id), (room_id,start_at,end_at) 부분 인덱스,
