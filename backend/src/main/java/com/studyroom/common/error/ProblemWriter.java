@@ -14,6 +14,7 @@ public final class ProblemWriter {
     public static void write(ObjectMapper mapper, HttpServletRequest request, HttpServletResponse response,
             HttpStatus status, String code, String message, List<?> fields, long retryAfter) throws IOException {
         var problem = ProblemDetail.forStatusAndDetail(status, message);
+        problem.setType(URI.create("about:blank"));
         problem.setInstance(URI.create(request.getRequestURI()));
         problem.setProperty("code", code);
         problem.setProperty("message", message);
