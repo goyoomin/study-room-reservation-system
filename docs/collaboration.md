@@ -149,3 +149,6 @@ App의 `/admin/reservations` 라우트, ADMIN 메뉴, 실제 브라우저 실행
 쿼리 캐시는 ['admin','reservations',회원ID,필터]이며 A07의 접두사 무효화와 연결한다. 세션 철회/권한 회수 시 결과와 캐시를 폐기한다.
 E2E 가상 운영자 생성은1회로 공유하되 대상 회원은 테스트마다 별개이며 실제 사용자·운영 권한을 변경하지 않는다.
 A09 구현·검증은 상대 승인/선행 병합과 별도이고 상세 [안내](admin-reservations.md)·[검증 기록](test-results/a09-admin-reservations.md)을 따른다.
+
+A09 최종 검토 보완으로 공통 auth/session.ts·auth/api.ts의 auth/me 세션 관찰과 AbortSignal도 연결했다.
+화면이 닫힌 후 개인정보 캐시 제거·이전 요청 취소·새 로그인 캐시 보존을 검증했고, 수정 전 이슈22에 영향을 갱신했다.

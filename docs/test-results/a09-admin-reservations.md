@@ -41,3 +41,27 @@ Testcontainers 실제 PostgreSQL17.12 고정digest, Playwright1.65.2/Chromium159
 상대 승인·선행 병합·실제 학교 SSO/Windows/운영 HTTPS·A08/A06/A10 제품 연동·운영 배포는 별도다.
 실제시간·200인시 준수·공동 승인 완료를 허위 기록하지 않는다. 기존 개인 checkout·미커밋 초안·미리보기·DB를 보존한다.
 Gradle10 예정 제거/테스트 JVM CDS/Playwright 색상 환경변수 경고는 오류·skip 성공으로 숨기지 않는다.
+
+
+## 최종 검토·제출 기록
+
+최종 제품 SHA `0ff1ff3312c78b886e5b9adaeff19adb1ceaadac`. 이후 제출 커밋은 문서만 변경한다.
+독립 읽기 전용 전체branch 검토1회에서 Critical0/Important1/Minor0. 코드/API/계획/XML·로그·QueryClient 메모리 재현까지이며,
+리뷰자가 서버/브라우저·전체 빌드를 재실행한 것은 아니다. 상대 승인도 대신하지 않는다.
+
+Important: auth/me가 먼저 세션 변경을 감지하고 운영 검색 화면이 닫힌 경로에 이전 이름 캐시가 남았다.
+null/USER/다른ID3건과 화면 밖 진행 중 개인 요청 취소1건이 실제 RED, 취소된 옛 인증 응답이 새 계정 결과를 지우지 않는1건도 추가했다.
+공통 session.ts에서 개인정보 query 취소/제거 후 새 세션을 반영하고 auth/api.ts의 me에도 AbortSignal을 연결했다.
+수정 후 Node4+Vitest73·타입/린트/빌드 성공, 최종 실제PG/JAR/Jupyterprefix Chromium13건 성공39.8초,
+최종 활성 예약2행/회원2명·중복 추가 저장0, 모의 반응형6건 성공2.4초다. 서버 Java/테스트는431f6de 이후 변경하지 않았다(264건 성공).
+한 번의 수정 패스이며 두 번째 독립 리뷰는 추가하지 않았다. 공통 영향은 이슈22에 수정 전 갱신했다.
+
+별도 미리보기의 첫 로그인 smoke는 DB 중지로 실패했다. admin/booking PG도 테스트 PG와 동일16:42 종료였고,
+더 오래된 auth/availability PG는전일 종료였다. 종료 호출 주체는확인되지 않았다.
+자기metadata/PID/JAR를대조한 뒤 해당가상 컨테이너만start했고 보존 데이터를재seed하거나수정하지 않았다.
+재시작으로변한ephemeral DB포트는각자기backend환경만맞춰재시작했다. 호스트서비스/타인계정/개발DB변경은없다.
+복구 후 admin/booking/availability 실제룸조회200, 기존auth 가상계정실제로그인200을확인했다.
+신규미리보기는 실제운영자로그인→23건→룸필터21건→다음1건→비활성룸취소1건,
+375/1280px가로넘침0·JS오류0·화면캡처확인으로성공했다. 학교SSO경유는대신검증하지않았다.
+
+최신head 원격CI5개와초안PR/상대승인상태는제출후이슈와로컬제출영수증에기록한다. PR병합/운영배포는수행하지않는다.
