@@ -1,0 +1,14 @@
+.availability-panel { margin-top: 2.5rem; padding-top: 1.75rem; border-top: 1px solid #d7e0da; min-width: 0; }
+.availability-panel p { overflow-wrap: anywhere; }
+.availability-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin: 1.25rem 0; }
+.availability-toolbar input { font: inherit; min-height: 44px; max-width: 100%; border: 1px solid #a9bbb0; border-radius: .5rem; padding: .5rem; background: white; color: #1d2925; }
+.availability-panel button { min-height: 44px; }
+.availability-toolbar input:focus-visible { outline: 3px solid #205b40; outline-offset: 3px; }
+.availability-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .65rem; list-style: none; padding: 0; }
+.availability-slots li { min-width: 0; }
+.availability-slots button { width: 100%; text-align: left; }
+.availability-slots button span { display: block; font-size: .8rem; margin-top: .35rem; }
+.availability-slots button[aria-pressed="true"] { background: #205b40; border-color: #205b40; color: white; }
+.availability-notice { padding: 1rem; background: white; border: 1px solid #d7e0da; border-radius: .5rem; }
+.availability-selection { font-weight: 700; color: #205b40; }
+.availability-hint { font-size: .9rem; color: #4d5f54; }
