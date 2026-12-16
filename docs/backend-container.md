@@ -105,16 +105,19 @@ docker compose --profile app down
 
 ~~~sh
 python3 backend/scripts/verify_compose.py
+python3 backend/scripts/verify_build_context.py
 python3 backend/scripts/verify_backend_container.py
 ~~~
 
-두 번째 명령은 JAR가 필요하며 임시 이미지를 직접 빌드한다. 무작위 Compose 프로젝트, 임의 암호,
+컨텍스트 검사는 고정 가상 파일만 있는 임시 디렉터리에서 실제 Docker CLI가 보내는 tar를 루프백 수신기로 검사한다.
+필수 JAR 포함과 개인 env/로컬 지침/소스/다른 JAR/임시 로그 제외를 검증하며 실제 사용자 파일이나 Docker 데몬을 사용하지 않는다.
+컨테이너 검사는 JAR가 필요하며 임시 이미지를 직접 빌드한다. 무작위 Compose 프로젝트, 임의 암호,
 가상 계정, 임시 호스트 포트를 사용해 실제 API/DB/권한/재시작/장애를 검사한다.
 재시작 시 임시 호스트 포트가 바뀌면 새 주소를 조회하고 기존 세션 쿠키로 401을 검사한다.
 검사 종료 시 해당 프로젝트의 볼륨과 이미지까지 정리하고 기존 개발 DB·미리보기에는 접근하지 않는다.
 비공개 검사 로그는 무시된 backend/build/tmp/container-check/에 0600으로 저장한다.
 
-backend-test CI가 JAR 검사, 기존 Compose DB 검사, 이 8개 실제 컨테이너 검사를 실행한다.
+backend-test CI가 JAR 검사, 기존 Compose DB 검사, 실제 CLI 컨텍스트 검사, 이 8개 실제 컨테이너 검사를 실행한다.
 CI에는 운영 Secrets나 레지스트리 업로드를 추가하지 않는다.
 현재 HTTP 개발 환경의 SESSION_COOKIE_SECURE=false는 HTTPS 운영 배포 전에 반드시 변경한다.
 운영 전에는 프론트 이미지/Nginx 동일 출처, HTTPS/Secure 쿠키, 신뢰 프록시, DB 계정 최소 권한,

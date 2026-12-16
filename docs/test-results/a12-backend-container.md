@@ -29,14 +29,15 @@ Dockerfile 첫 제품 a5a4604, 비루트 JAR 권한 보완 cb011af.
 
 | 명령/범위 | 실행 소스·시점 UTC | 결과 |
 | --- | --- | --- |
-| Gradle clean test bootJar (CPU/worker 2 제한) | foundation merge 직전 동일 소스, 12-15 18:01~18:03 | 264건, 실패·오류·skip 0, BUILD SUCCESSFUL 1m27s, 셸 exit0 |
-| npm ci/test/typecheck/lint/build | foundation 동일 트리, 12-15 17:58 | Node 4 + Vitest 73 통과, 타입/린트/빌드 exit0 |
+| Gradle clean test bootJar (CPU/worker 2 제한) | foundation merge 직전 동일 소스, 12-15 18:01~18:02:45 | 264건, 실패·오류·skip 0, BUILD SUCCESSFUL 1m27s, 셸 exit0 |
+| npm ci/test/typecheck/lint/build | foundation 동일 트리, 12-15 17:58~17:59:23 | Node 4 + Vitest 73 통과, 타입/린트/빌드 exit0 |
 | 로컬 이미지 빌드·실행 probe | cb011af, 12-15 18:04 | UID10001/Java21/curl/호스트와 JAR SHA 일치 |
 | python3 backend/scripts/verify_compose.py | 7991d86과 같은 Compose, 12-16 04:12~04:13 | 기존 DB 검사 3개 통과 |
 | python3 backend/scripts/verify_backend_container.py | 7991d86, 12-16 04:13~04:15 | 실제 8개 그룹 통과, exit0, 임시 프로젝트/볼륨/이미지 정리 |
 | 실제 PG/JAR/Jupyter prefix 브라우저 | 7991d86 앱 소스, 12-16 | 13개 통과 39.9s, 최종 예약 ACTIVE2/서로 다른 회원2/중복 추가 저장 없음 |
 | 모의 API 반응형 브라우저 6개·문서/API·PR 규칙 | 최종 문서 트리 | 모의 브라우저 6개 2.4s·OpenAPI20동작/23schema/16계약/80문서링크·PR규칙7개 통과 |
-| GitHub Actions | 최종 PR head | 초안 PR 제출 전, 미실행 |
+| Docker CLI 빌드 컨텍스트 검사 | a26b98e, 12-16 04:24 | 가상 개인설정/소스/다른 JAR/임시 로그 제외·필수 JAR 포함 통과 |
+| GitHub Actions | 최종 PR head | 제출 전 기록. 최종 결과는 PR Checks와 이슈24에 별도 기록 |
 
 서버 명령은 저장소 루트의 ./backend/gradlew -p backend clean test bootJar --max-workers=2 --no-daemon --console plain.
 로컬 Docker 접속·Testcontainers host/socket override와 JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=2를 환경에서 공급했다.
@@ -74,6 +75,19 @@ Dockerfile 첫 제품 a5a4604, 비루트 JAR 권한 보완 cb011af.
   Docker 접근이 다시 정상인 것을 확인하고 CPU/worker2 제한으로 전체 clean 검사264건을 실제 재실행해 통과했다.
   Docker 중단 주체나 호스트 제한의 정확한 원인은 확인하지 못했으며 앱 코드의 실패로 단정하지 않는다.
 - 로컬 Docker legacy builder 사용 중단 예정 경고가 있었다. 직접 빌드는 가능했고 buildx 설치/호스트 설정 변경은 하지 않았다.
+
+## 최종 검토 보완
+
+독립 코드 검토에서 Critical0/Important1/Minor0을 확인했다. Important는 부모 디렉터리 예외가 build 하위 전체를
+다시 포함해 임시 DB 설정까지 Docker 데몬에 보낼 수 있는 문제였다. 수정 전 CLI 전송 tar에서 불필요한 산출물을 확인했다.
+가상 canary를 넣은 verify_build_context.py의 실제 CLI 검사에서 금지 파일4개가 포함되는 RED를 확인한 뒤,
+부모 예외를 제거하고 정확한 실행 JAR 경로 하나만 예외로 남겼다.
+같은 검사에서 필수 JAR 포함·금지 파일 제외 GREEN을 확인했다. a26b98e에서 12-16 04:24~04:25에 실제 이미지 빌드/컨테이너 8개 그룹을 다시 실행해 모두 통과했다.
+실제 빌드 컨텍스트는66.38MB에서63.7MB로 줄었고 JAR 바이트와 이미지의 SHA가 일치했다.
+이 검사는 .dockerignore의 문자열을 검색하지 않고 실제 Docker CLI 전송 tar를 검사한다.
+실제 사용자 파일을 수신기에 보내지 않고 고정 가상 fixture만 사용한다. 새 CI 검사로 연결했다.
+BuildKit/AMD64 실행은 최종 GitHub Actions에서 실제 확인할 항목으로 남긴다.
+팀원 승인·PR 병합은 별도다.
 
 ## 남은 검토
 

@@ -149,3 +149,5 @@ health 정상/DB 장애·보안 오류 응답을 확인합니다. 회원가입·
 기본 Compose 실행은 DB만 시작합니다. backend는 미리 만든 이미지를 사용합니다.
 python3 backend/scripts/verify_backend_container.py는 자기 임시 프로젝트/볼륨/이미지로 실제 8개 그룹을 검사하고 정리합니다.
 [검증 기록](../docs/test-results/a12-backend-container.md)에는 중간 실패와 환경 한계도 포함합니다.
+
+python3 backend/scripts/verify_build_context.py는 실제 Docker CLI의 전송 tar를 가상 파일로 검사해 개인 env/소스/로그 제외 회귀를 확인합니다.
