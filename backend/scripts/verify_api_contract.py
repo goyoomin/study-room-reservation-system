@@ -50,6 +50,29 @@ def run(args, **kwargs):
     return result.stdout.strip()
 
 
+def _interrupted(signum, _frame):
+    # SIGTERM도 finally를 거쳐 자기 자원을 정리한 뒤 일반 Unix 종료코드로 끝낸다.
+    raise SystemExit(128 + signum)
+
+
+def _stop_server(server):
+    if server is None:
+        return
+    if server.poll() is None:
+        try:
+            os.killpg(server.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    try:
+        server.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(server.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        server.wait(timeout=5)
+
+
 class Client:
     def __init__(self, base, contract, secret_values):
         self.base, self.contract, self.secrets = base, contract, secret_values
@@ -108,6 +131,8 @@ def main():
     attempted = False
     with log_path.open("w") as log:
         log_path.chmod(0o600)
+        previous_handler = signal.signal(signal.SIGTERM, _interrupted)
+        print("INFO: 격리된 검사 PostgreSQL " + name, flush=True)
         try:
             attempted = True
             run(["docker", "run", "-d", "--name", name, "--label", "studyroom.test=api-contract",
@@ -228,20 +253,19 @@ def main():
             print("PASS: 예약 최종 DB ACTIVE1·회원 소유1·중복/실패 추가 저장 없음·가용26→24", flush=True)
             print("NOT_IMPLEMENTED: " + ", ".join(method.upper() + " " + path for method, path in sorted(PLANNED)), flush=True)
         finally:
-            if server is not None and server.poll() is None:
-                os.killpg(server.pid, signal.SIGTERM)
+            try:
                 try:
-                    server.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    os.killpg(server.pid, signal.SIGKILL)
-                    server.wait()
-            if attempted:
-                assert name.startswith("studyroom-api-contract-")
-                # docker run이 컨테이너 생성 뒤 포트 할당 등에서 실패해도 자기 UUID 자원을 정리한다.
-                remaining = run(["docker", "ps", "-aq", "--filter", "name=^/" + name + "$"], env=env)
-                if remaining:
-                    run(["docker", "rm", "-f", "-v", name], env=env)
-                print("PASS: 자기 임시 서버·PostgreSQL 컨테이너/익명 볼륨 정리", flush=True)
+                    _stop_server(server)
+                finally:
+                    if attempted:
+                        assert name.startswith("studyroom-api-contract-")
+                        # 부분 생성 실패도 포함해 이 호출이 만든 UUID 자원만 정리한다.
+                        remaining = run(["docker", "ps", "-aq", "--filter", "name=^/" + name + "$"], env=env)
+                        if remaining:
+                            run(["docker", "rm", "-f", "-v", name], env=env)
+                        print("PASS: 자기 임시 서버·PostgreSQL 컨테이너/익명 볼륨 정리", flush=True)
+            finally:
+                signal.signal(signal.SIGTERM, previous_handler)
 
 
 if __name__ == "__main__":

@@ -106,6 +106,18 @@ class ApiContractTests(unittest.TestCase):
                                 {"Content-Type": "application/json"}, marker)
         self.assertNotIn(marker.decode(), str(caught.exception))
 
+    def test_non_json_numeric_constants_are_rejected(self):
+        for constant in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(constant=constant), self.assertRaises(ContractViolation):
+                raw = json.dumps(self.problem())[:-1] + ', "safeExtension": ' + constant + '}'
+                self.contract.check("get", "/api/v1/auth/me", 401,
+                                    {"Content-Type": "application/problem+json"}, raw.encode())
+
+    def test_json_bytes_must_be_utf8(self):
+        with self.assertRaises(ContractViolation):
+            self.contract.check("get", "/api/v1/auth/me", 200,
+                                {"Content-Type": "application/json"}, json.dumps(self.member).encode("utf-16"))
+
     def test_present_header_uses_declared_header_schema(self):
         with self.assertRaises(ContractViolation):
             self.contract.check("post", "/api/v1/auth/login", 429,

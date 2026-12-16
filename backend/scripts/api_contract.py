@@ -7,6 +7,10 @@ from referencing import Registry
 import yaml
 
 
+def _reject_constant(_value):
+    raise ValueError("JSON 숫자 형식 오류")
+
+
 class ContractViolation(AssertionError):
     """응답 본문·값을 포함하지 않는 계약 위반."""
 
@@ -85,7 +89,7 @@ class ApiContract:
             if definition is None:
                 raise ContractViolation(context + ": 명세에 없는 응답 매체")
             try:
-                data = json.loads(body)
+                data = json.loads(body.decode("utf-8"), parse_constant=_reject_constant)
             except (ValueError, UnicodeError):
                 raise ContractViolation(context + ": JSON 응답 형식 오류") from None
             self._validate(definition["schema"], data, context)

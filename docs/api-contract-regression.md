@@ -11,6 +11,7 @@
 
 검사기는 실제 HTTP 상태·Content-Type·본문을 해당 operation/status의 응답 스키마에 연결한다.
 JSON Schema 2020-12와 format 검사를 사용하며 내부 참조만 허용한다.
+[RFC8259의 숫자·인코딩 규칙](https://www.rfc-editor.org/rfc/rfc8259.html)에 따라 UTF-8 응답과 표준 JSON 숫자를 검사하고 NaN/Infinity·UTF-16 본문을 거절한다.
 문자열 BIGINT·오프셋이 있는 시각·nullable·필수/추가 필드·페이지 구조를 원래 명세로 검증한다.
 오류 코드는 operation의 x-error-codes와 코드별 HTTP 상태를 함께 확인한다.
 204는 본문이 없어야 하며, 제공된 응답 헤더도 선언된 스키마를 따른다.
@@ -31,6 +32,8 @@ python3 backend/scripts/verify_api_contract.py
 Compose에 고정된 PostgreSQL 이미지/로그 설정을 사용하되 새 UUID 컨테이너·임의 암호·동적 loopback 포트만 생성한다.
 호스트 JAR를 별도 프로세스로 실행하고 별도의 관리 JVM으로 가상 운영자를 생성한다.
 프론트/브라우저를 실행하지 않는 API 검사이며 기존 Playwright 회귀는 별도 CI에서 유지한다.
+SIGTERM을 받으면 finally로 자기 서버/컨테이너를 정리한다. SIGKILL·Docker 데몬 장애처럼 정리가 불가능한 경우까지 보장하지 않는다.
+검사 로그의 격리 컨테이너 UUID를 기준으로 소유 자원만 확인하며 기존 개발/미리보기 자원을 정리하지 않는다.
 
 성공하면 실제 응답 검사 건수와 operation10개, 예약 최종 DB 상태, 미구현 operation10개,
 자기 임시 서버/컨테이너·익명 볼륨 정리 결과를 출력한다.
