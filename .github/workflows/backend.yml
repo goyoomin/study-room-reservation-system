@@ -29,3 +29,5 @@ jobs:
         run: ./gradlew clean test bootJar --no-daemon --console plain
       - name: 격리된 Compose DB의 자격증명 검사
         run: python3 backend/scripts/verify_compose.py
+      - name: 격리된 백엔드 이미지·권한·예약·장애 복구 검사
+        run: python3 backend/scripts/verify_backend_container.py

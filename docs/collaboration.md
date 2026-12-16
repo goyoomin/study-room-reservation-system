@@ -166,3 +166,18 @@ PR10최신886cdcd/dev243 및PR12최신ceaf858을원본merge하고공통충돌8�
 룸·가용성/인증라우트·Provider·보안·Problem·세션수정·실제양쪽브라우저시나리오와모의회귀를유지했다.
 공통UI취합은고유민으로유지하며기존미리보기와원본localbranch는보존한다. 검증후기존PR19출발브랜치에강제없는fast-forward push만한다.
 로그인중앙정렬CSS만최소반영하고공통의존성버전·Flyway/스키마는바꾸지않는다. 선행승인병합대기초안유지.
+
+### A12-1 백엔드 컨테이너 공통 영향 (2026-12-16)
+
+송원진이 착수 전에 [이슈24](https://github.com/goyoomin/study-room-reservation-system/issues/24)에 범위와 공동 파일 영향을 기록했다.
+A12의 서버/DB 기반만 진행하며 A02부터 기반 작업이 가능하다는 기존 선행 관계를 따른다.
+미병합 PR23/최신PR19의 원본 작성자·커밋을 보존해 개인 브랜치에 통합하고 초안 PR로 제출한다.
+E2E/RoomDetail/Playwright는 예약·운영자 기능을 보존하고, RoomQuery는 양쪽 운영자 경로401을 보존했다.
+lock는 최신 PR19 전체 버전을 사용한다. 의존성 버전·스키마/Flyway·라우터의 신규 변경은 없다.
+
+공동 compose.yaml에는 선택적 app 프로필의 backend만 추가하며 기본 DB 단독 실행과 기존 DB 정의는 유지한다.
+.env.example에 이미지 태그·개발 Secure 쿠키 안내를 추가하고 backend-test에 실제 이미지/장애 검사를 연결한다.
+고유민의 프론트/Actions 취합·공통 UI 역할은 유지한다. 컨테이너 이미지·JRE 선택·실행/검증은 [안내](backend-container.md)와
+[실제 결과](test-results/a12-backend-container.md)에 기록한다. 프론트 이미지·Nginx·HTTPS·운영 배포는 후속 공동 범위다.
+검증은 무작위 프로젝트와 가상 데이터로 수행하며 기존 개발 DB/미리보기 자원과 분리한다.
+선행 PR의 상대 승인·실제 dev 병합 이후 전체 동기화/회귀가 필요하고 A11/A12 전체 완료로 표시하지 않는다.
