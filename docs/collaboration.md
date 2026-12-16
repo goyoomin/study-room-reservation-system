@@ -181,3 +181,15 @@ lock는 최신 PR19 전체 버전을 사용한다. 의존성 버전·스키마/F
 [실제 결과](test-results/a12-backend-container.md)에 기록한다. 프론트 이미지·Nginx·HTTPS·운영 배포는 후속 공동 범위다.
 검증은 무작위 프로젝트와 가상 데이터로 수행하며 기존 개발 DB/미리보기 자원과 분리한다.
 선행 PR의 상대 승인·실제 dev 병합 이후 전체 동기화/회귀가 필요하고 A11/A12 전체 완료로 표시하지 않는다.
+
+### A11-1 API 계약 회귀 사전 기반 (2026-12-16)
+
+송원진이 [이슈26](https://github.com/goyoomin/study-room-reservation-system/issues/26)에 착수 전 범위/공동 파일 영향을 기록했다.
+A11의 API/경합 담당 범위에서 현재 구현10개 API의 응답 계약 자동 검증을 먼저 준비한다.
+전체 A11은 A06/A08/A10과 선행 PR의 실제 통합 뒤 수행한다. 미구현10개는 NOT_IMPLEMENTED로 명시하며 담당 재배정은 없다.
+최신 dev243에서 개인 브랜치를 만들고 PR25/head51ee의 원본 작성자/커밋을 보존해 통합한다. 새 PR은 dev 대상 초안이다.
+backend-test에 기존 Python 고정 검사 도구/응답 단위 검사/실제 HTTP 계약 검사를 연결한다.
+API/ERD 초안 취합 원진·검토 유민, 공통 Actions 취합 유민 역할을 유지하고 변경은 PR로 검토한다.
+Java/npm 의존성·Flyway·서비스 정책·프론트 공통 파일은 수정하지 않는다.
+로컬 Docker 중단으로 단위/문서 검사는 로컬, 실제 PG/HTTP는 격리된 CI에서 검증한 결과를 구분한다.
+[실행 설명](api-contract-regression.md)과 [결과 기록](test-results/a11-api-contract.md)을 따른다.
