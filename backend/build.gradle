@@ -55,3 +55,10 @@ tasks.withType(Test).configureEach {
     doFirst { testTemp.mkdirs() }
     testLogging { events 'failed', 'skipped'; exceptionFormat 'short' }
 }
+
+// 웹 서버와 분리한 일회성 관리 명령. 자격 증명은 보안 입력/환경에서만 읽는다.
+tasks.register('accountAdmin', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.studyroom.auth.AccountAdminCommand'
+    standardInput = System.in
+}

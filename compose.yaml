@@ -3,6 +3,8 @@ name: studyroom
 services:
   db:
     image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    # 오류의 DETAIL/SQL/바인드 값에 회원 정보가 남지 않게 한다.
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic", "-c", "log_parameter_max_length_on_error=0"]
     environment:
       POSTGRES_DB: ${DB_NAME:-studyroom}
       POSTGRES_USER: ${DB_USER:-studyroom}
