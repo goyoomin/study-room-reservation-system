@@ -35,8 +35,8 @@ Dockerfile 첫 제품 a5a4604, 비루트 JAR 권한 보완 cb011af.
 | python3 backend/scripts/verify_compose.py | 7991d86과 같은 Compose, 12-16 04:12~04:13 | 기존 DB 검사 3개 통과 |
 | python3 backend/scripts/verify_backend_container.py | 7991d86, 12-16 04:13~04:15 | 실제 8개 그룹 통과, exit0, 임시 프로젝트/볼륨/이미지 정리 |
 | 실제 PG/JAR/Jupyter prefix 브라우저 | 7991d86 앱 소스, 12-16 | 13개 통과 39.9s, 최종 예약 ACTIVE2/서로 다른 회원2/중복 추가 저장 없음 |
-| 모의 API 반응형 브라우저 6개·문서/API·PR 규칙 | 최종 문서 트리 | 진행 중 |
-| GitHub Actions | 최종 PR head | 아직 미실행 |
+| 모의 API 반응형 브라우저 6개·문서/API·PR 규칙 | 최종 문서 트리 | 모의 브라우저 6개 2.4s·OpenAPI20동작/23schema/16계약/80문서링크·PR규칙7개 통과 |
+| GitHub Actions | 최종 PR head | 초안 PR 제출 전, 미실행 |
 
 서버 명령은 저장소 루트의 ./backend/gradlew -p backend clean test bootJar --max-workers=2 --no-daemon --console plain.
 로컬 Docker 접속·Testcontainers host/socket override와 JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=2를 환경에서 공급했다.
