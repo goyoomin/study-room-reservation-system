@@ -10,6 +10,7 @@
 미구현 API를 요청하지 않은 상태로 통과했다고 기록하지 않는다.
 
 검사기는 실제 HTTP 상태·Content-Type·본문을 해당 operation/status의 응답 스키마에 연결한다.
+리다이렉트를 따라가지 않으며 원래3xx는 그 응답 상태로 실패시킨다. 준비 검사도 같은 정책을 사용한다.
 JSON Schema 2020-12와 format 검사를 사용하며 내부 참조만 허용한다.
 [RFC8259의 숫자·인코딩 규칙](https://www.rfc-editor.org/rfc/rfc8259.html)에 따라 UTF-8 응답과 표준 JSON 숫자를 검사하고 NaN/Infinity·UTF-16 본문을 거절한다.
 문자열 BIGINT·오프셋이 있는 시각·nullable·필수/추가 필드·페이지 구조를 원래 명세로 검증한다.

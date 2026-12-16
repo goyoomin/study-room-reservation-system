@@ -11,7 +11,7 @@
 | --- | --- | --- |
 | 기준 문서/API 계약 | python3 scripts/validate_docs.py | PASS20operation/23schema/16요청계약 |
 | 기준 PR 경로 규칙 | python3 -m unittest discover -s scripts/tests -v | PASS7 |
-| 신규 응답 검증기 | python3 -m unittest discover -s backend/scripts/tests -v | PASS22, 모듈부재·신호정리·JSON wire RED→GREEN |
+| 신규 응답 검증기 | python3 -m unittest discover -s backend/scripts/tests -v | PASS23, 모듈부재·신호정리·JSON wire·redirect RED→GREEN |
 | 로컬 JAR 빌드 | bootJar --max-workers=2 --no-daemon --console plain | PASS4작업 실행·4s·exit0 |
 | 로컬 실제 PG/HTTP | Docker socket 연결 불가 | NOT RUN |
 | 최초 실제 API/서버 회귀·CI | 제품67bfabb / backend49726939312 | PASS10operation·응답50건·최종DB/정리·기존CI5 SUCCESS |
@@ -42,3 +42,12 @@ SIGTERM을SystemExit143으로처리하고정리·기존handler복원을거치도
 PythonJSON디코더가NaN/Infinity/-Infinity·UTF-16본문을수용하는RED도재현했다.
 UTF-8명시디코딩과비표준상수거절후22개전체검사GREEN을확인한다.
 서비스의정상응답은처음부터명세에맞았으며이보완은검사기의실패/종료경계를강화한다.
+
+## 독립 최종 검토 보완
+
+source6240ed2에서도CI5가모두성공했고응답50건·기본단위22·최종DB·정리의실제실행을확인했다.
+독립검토1회에서Critical0/Important1/Minor0: 기본urllib가302를따라가뒤의200을원래API성공으로기록하는문제를발견했다.
+실제루프백서버의302→200페이지로ContractViolation이발생하지않는RED를재현했다.
+redirect거절handler를추가한뒤같은검사에서302실패·대상미접속·coverage미추가·응답통과건수0을확인하고전체23개를검증한다.
+앱/명세를바꾼것이아니며검사기가계약위반을숨기지못하도록보완했다. 추가독립재리뷰는요청하지않는다.
+최종수정source의실제API/전체CI결과는PR27 Checks와이슈26에확인시각·SHA로남긴다.

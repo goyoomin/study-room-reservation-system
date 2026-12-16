@@ -73,12 +73,18 @@ def _stop_server(server):
         server.wait(timeout=5)
 
 
+class _RejectRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        # 원래 API의 3xx를 뒤의 200으로 바꾸거나 다른 대상에 접속하지 않는다.
+        return None
+
+
 class Client:
     def __init__(self, base, contract, secret_values):
         self.base, self.contract, self.secrets = base, contract, secret_values
         self.response_count = 0
         self.http = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), _RejectRedirects())
 
     def request(self, method, template, status, *, path=None, body=None, csrf=False):
         headers = {"Content-Type": "application/json"}
@@ -153,12 +159,13 @@ def main():
             server = subprocess.Popen(["java", "-jar", str(jar)], cwd=ROOT, env=env,
                                       stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
             base = f"http://127.0.0.1:{server_port}"
+            health_http = urllib.request.build_opener(_RejectRedirects())
             deadline = time.monotonic() + 50
             while True:
                 if server.poll() is not None:
                     raise RuntimeError("검사용 서버 기동 실패. 비공개 서버 로그를 확인해 주세요.")
                 try:
-                    with urllib.request.urlopen(base + "/api/v1/ops/health", timeout=2) as health:
+                    with health_http.open(base + "/api/v1/ops/health", timeout=2) as health:
                         if health.status == 200:
                             break
                 except OSError:
