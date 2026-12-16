@@ -1,5 +1,5 @@
 # StudyRoom A01 테스트 계획·수용 조건
-A01 결정안 반영 / 네 세부안 양측 동의 전달, 최종 문서 PR 리뷰 대기. **이 문서는 실행 계획이며 아래 제품 테스트는 아직 미실행이다.**
+A01 결정안 반영 / 네 세부안 양측 동의 전달, 최종 문서 PR 리뷰 대기. **이 문서는 A01에서 작성한 수용 계획이며 전체 A11 수용 검증은 미완료다. 기능별 실제 실행은 test-results의 각 기록으로 구분한다.**
 A01 문서 검사 실제 결과는 [test-results/a01-design.md](test-results/a01-design.md)에 따로 남긴다.
 
 ## 층위·도구
@@ -102,3 +102,17 @@ python scripts/check_pr_source.py <PR-이벤트-JSON-경로>
 계약 검사에서 passwordConfirmation 정상 요청을 허용하고 이전 필드만 보낸 요청은 거절한다.
 예약 정원초과409/제한 시작시각/720시간·D08의 세부안에 양측 동의가 전달됐다. 해당 제품 경계 테스트는 아직 실행하지 않았다.
 A02에서 backend/frontend 빌드·테스트, 실제 DB/E2E가 준비되면 integration-test, A12에서 배포·복구 검증으로 확장한다.
+
+## A11-1 현재 구현 API의 응답 계약 회귀
+
+[API 계약 회귀](api-contract-regression.md)에서 구현10개 operation의 실제 HTTP 응답을 원본 OpenAPI와 대조한다.
+상태/매체/응답스키마/오류코드/보안경계/예약최종DB/429/503/정리를 검증하며 미구현10개는 NOT_IMPLEMENTED다.
+이 사전 기반은 위 AU/BK/OP 전체와 CC01~CC12·A06/A08/A10·전체 화면/배포 수용 검증을 대체하지 않는다.
+로컬 단위/원격 실제 실행, 미실행·실패·SHA와 시각은 [검증 기록](test-results/a11-api-contract.md)에 구분한다.
+
+## A12-2 백업·복원 사전 리허설
+
+[백업·복원 검사](db-recovery.md)는 원본 DB를 중지한 뒤 새 빈 DB에 복원하고 전체 행/identity/무결성/Flyway와 실제 JAR/API를 확인한다.
+손상 백업 거절·후반 충돌의 단일 트랜잭션 롤백·기존 sentinel 보존·자기 임시 자원 정리도 필수다.
+가상 fixture만 사용하며 미구현 A06/A08/A10 API·운영 백업 정책/PITR/RPO/RTO·전체 A11/A12 성공으로 세지 않는다.
+명령·환경·SHA·실패와 실제 최종 결과는 [검증 기록](test-results/a12-db-recovery.md)에 남긴다.

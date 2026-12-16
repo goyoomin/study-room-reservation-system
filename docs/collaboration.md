@@ -130,3 +130,76 @@ PR #8·#15가 병합된 dev `243af0b`를 개인 브랜치에 반영하고 보안
 공개 가용성 GET을 차단하던 과거 골격 검사는 보호 대상인 운영 API의 미인증 차단 검사로 바꾼다.
 격리된 E2E DB에만 가상 룸을 넣어 인증·룸 이동을 데스크톱과 모바일에서 검증한다.
 상세 결과는 [검증 기록](test-results/a03-auth.md)에 기록한다. dev/main 직접 push·병합·기존 서버 재시작은 수행하지 않는다.
+
+### A07-3 공통 파일 영향 (2026-12-15)
+
+[이슈20](https://github.com/goyoomin/study-room-reservation-system/issues/20)에 예약 Entity 생성/읽기·Repository/DTO·
+룸→회원 잠금·프론트 booking/RoomDetail/availability 연결·브라우저 실행기의 영향을 기록했다.
+기존 PG 드라이버의 compile 노출과 lock 구성 범위 추가도 별도 댓글로 기록했다. 버전·Flyway는 유지한다.
+A08의 조회/취소 담당은 고유민이고 A07은 생성 모델/응답만 제공한다. A08/A09 캐시는
+['reservations'] / ['admin','reservations'] 접두사 무효화와 연결하도록 해당 구현 때 검토한다.
+선행10/12/17/19가 미병합이라 새 PR은 초안이며 최신 dev 동기화/회귀와 상대 승인이 남아 있다.
+
+### A09 운영자 예약 검색 공통 영향 (2026-12-15)
+
+송원진이 [이슈22](https://github.com/goyoomin/study-room-reservation-system/issues/22)에 착수 전 영향을 기록했다.
+미병합 선행PR21은 원본 커밋/기여를 보존해 개인 통합하고 초안PR로 제출한다. ADMIN 조회 API/DTO와 화면을 별도 경로에 추가한다.
+App의 `/admin/reservations` 라우트, ADMIN 메뉴, 실제 브라우저 실행기와 모바일 testMatch만 공통 연결한다.
+공통 라우터/UI 취합은 고유민으로 유지하고 A08/A06/A10 쓰기 경로·공통 Entity·스키마·Flyway·의존성/lock은 바꾸지 않는다.
+쿼리 캐시는 ['admin','reservations',회원ID,필터]이며 A07의 접두사 무효화와 연결한다. 세션 철회/권한 회수 시 결과와 캐시를 폐기한다.
+E2E 가상 운영자 생성은1회로 공유하되 대상 회원은 테스트마다 별개이며 실제 사용자·운영 권한을 변경하지 않는다.
+A09 구현·검증은 상대 승인/선행 병합과 별도이고 상세 [안내](admin-reservations.md)·[검증 기록](test-results/a09-admin-reservations.md)을 따른다.
+
+A09 최종 검토 보완으로 공통 auth/session.ts·auth/api.ts의 auth/me 세션 관찰과 AbortSignal도 연결했다.
+화면이 닫힌 후 개인정보 캐시 제거·이전 요청 취소·새 로그인 캐시 보존을 검증했고, 수정 전 이슈22에 영향을 갱신했다.
+
+### 로그인 영역 정렬 보완 (2026-12-15)
+
+사용자의 화면 지적에 따라 송원진 개인 A09 브랜치에서 공통 auth.css의 인증 영역 좌우 정렬·모바일 여백만 보완한다.
+최대 너비만 지정해 데스크톱 왼쪽에 붙고375px에서는 여백이 없는 현상을 실제 브라우저로 확인했다.
+고유민의 공통 UI 취합 역할을 유지하며 로그인/회원가입/내 계정의 세 너비를 확인한다. 인증 로직·DB·의존성 변경은 없다.
+### A05 PR19 선행 동기화 (2026-12-15)
+
+[이슈18](https://github.com/goyoomin/study-room-reservation-system/issues/18)에착수전영향을기록했다. 송원진의별도개인공간에서
+PR10최신886cdcd/dev243 및PR12최신ceaf858을원본merge하고공통충돌8파일을양쪽비교해해결했다.
+기존에같은조합을검증한개인통합foundation adade3c의해당파일내용만재사용했다. A07예약생성/A09기능은가져오지않았다.
+룸·가용성/인증라우트·Provider·보안·Problem·세션수정·실제양쪽브라우저시나리오와모의회귀를유지했다.
+공통UI취합은고유민으로유지하며기존미리보기와원본localbranch는보존한다. 검증후기존PR19출발브랜치에강제없는fast-forward push만한다.
+로그인중앙정렬CSS만최소반영하고공통의존성버전·Flyway/스키마는바꾸지않는다. 선행승인병합대기초안유지.
+
+### A12-1 백엔드 컨테이너 공통 영향 (2026-12-16)
+
+송원진이 착수 전에 [이슈24](https://github.com/goyoomin/study-room-reservation-system/issues/24)에 범위와 공동 파일 영향을 기록했다.
+A12의 서버/DB 기반만 진행하며 A02부터 기반 작업이 가능하다는 기존 선행 관계를 따른다.
+미병합 PR23/최신PR19의 원본 작성자·커밋을 보존해 개인 브랜치에 통합하고 초안 PR로 제출한다.
+E2E/RoomDetail/Playwright는 예약·운영자 기능을 보존하고, RoomQuery는 양쪽 운영자 경로401을 보존했다.
+lock는 최신 PR19 전체 버전을 사용한다. 의존성 버전·스키마/Flyway·라우터의 신규 변경은 없다.
+
+공동 compose.yaml에는 선택적 app 프로필의 backend만 추가하며 기본 DB 단독 실행과 기존 DB 정의는 유지한다.
+.env.example에 이미지 태그·개발 Secure 쿠키 안내를 추가하고 backend-test에 실제 이미지/장애 검사를 연결한다.
+고유민의 프론트/Actions 취합·공통 UI 역할은 유지한다. 컨테이너 이미지·JRE 선택·실행/검증은 [안내](backend-container.md)와
+[실제 결과](test-results/a12-backend-container.md)에 기록한다. 프론트 이미지·Nginx·HTTPS·운영 배포는 후속 공동 범위다.
+검증은 무작위 프로젝트와 가상 데이터로 수행하며 기존 개발 DB/미리보기 자원과 분리한다.
+선행 PR의 상대 승인·실제 dev 병합 이후 전체 동기화/회귀가 필요하고 A11/A12 전체 완료로 표시하지 않는다.
+
+### A11-1 API 계약 회귀 사전 기반 (2026-12-16)
+
+송원진이 [이슈26](https://github.com/goyoomin/study-room-reservation-system/issues/26)에 착수 전 범위/공동 파일 영향을 기록했다.
+A11의 API/경합 담당 범위에서 현재 구현10개 API의 응답 계약 자동 검증을 먼저 준비한다.
+전체 A11은 A06/A08/A10과 선행 PR의 실제 통합 뒤 수행한다. 미구현10개는 NOT_IMPLEMENTED로 명시하며 담당 재배정은 없다.
+최신 dev243에서 개인 브랜치를 만들고 PR25/head51ee의 원본 작성자/커밋을 보존해 통합한다. 새 PR은 dev 대상 초안이다.
+backend-test에 기존 Python 고정 검사 도구/응답 단위 검사/실제 HTTP 계약 검사를 연결한다.
+API/ERD 초안 취합 원진·검토 유민, 공통 Actions 취합 유민 역할을 유지하고 변경은 PR로 검토한다.
+Java/npm 의존성·Flyway·서비스 정책·프론트 공통 파일은 수정하지 않는다.
+로컬 Docker 중단으로 단위/문서 검사는 로컬, 실제 PG/HTTP는 격리된 CI에서 검증한 결과를 구분한다.
+[실행 설명](api-contract-regression.md)과 [결과 기록](test-results/a11-api-contract.md)을 따른다.
+
+### A12-2 백업·복원 리허설 공통 영향 (2026-12-16)
+
+송원진이 착수 전 [이슈28](https://github.com/goyoomin/study-room-reservation-system/issues/28)에 범위를 기록했다.
+서버/DB 담당으로 자기 UUID DB 두 개에서 논리 백업·복원과 복원 후 JAR/API·무결성을 검사한다.
+backend/scripts에 검증기/파일 처리 검사, backend-test에 실제 복원 단계를 추가하고 별도 실행/결과 문서를 작성한다.
+고유민의 프론트/Actions 취합 역할은 유지하며 실제 승인과 공동 파일 검토는 PR로 진행한다.
+최신 dev8b와 미병합 PR27f908의 원본 커밋을 개인 브랜치에 보존해 통합하고 dev 대상 초안 PR로 제출한다.
+앱/프론트/API/Flyway/의존성 버전·서비스 정책은 변경하지 않는다. A06/A08/A10·운영 복원/배포는 이번 범위 밖이다.
+[복원 설명](db-recovery.md), [검증 결과](test-results/a12-db-recovery.md)를 따른다.

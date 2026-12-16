@@ -1,0 +1,5 @@
+.booking-panel { padding: 1.25rem; margin-top: 1rem; background: #fff; border: 1px solid #cbd8ce; border-radius: .75rem; min-width: 0; }
+.booking-panel fieldset { border: 0; padding: 0; min-width: 0; display: grid; gap: .65rem; }
+.booking-panel input, .booking-panel select { width: 100%; max-width: 20rem; padding: .7rem; border: 1px solid #8b9d90; border-radius: .4rem; background: #fff; color: #263c2d; font: inherit; }
+.booking-panel h2:focus { outline: 2px solid #41624e; outline-offset: 4px; }
+.booking-notice { padding: 1rem; background: #fff4df; border: 1px solid #b9944b; border-radius: .5rem; overflow-wrap: anywhere; }
