@@ -193,3 +193,13 @@ API/ERD 초안 취합 원진·검토 유민, 공통 Actions 취합 유민 역할
 Java/npm 의존성·Flyway·서비스 정책·프론트 공통 파일은 수정하지 않는다.
 로컬 Docker 중단으로 단위/문서 검사는 로컬, 실제 PG/HTTP는 격리된 CI에서 검증한 결과를 구분한다.
 [실행 설명](api-contract-regression.md)과 [결과 기록](test-results/a11-api-contract.md)을 따른다.
+
+### A12-2 백업·복원 리허설 공통 영향 (2026-12-16)
+
+송원진이 착수 전 [이슈28](https://github.com/goyoomin/study-room-reservation-system/issues/28)에 범위를 기록했다.
+서버/DB 담당으로 자기 UUID DB 두 개에서 논리 백업·복원과 복원 후 JAR/API·무결성을 검사한다.
+backend/scripts에 검증기/파일 처리 검사, backend-test에 실제 복원 단계를 추가하고 별도 실행/결과 문서를 작성한다.
+고유민의 프론트/Actions 취합 역할은 유지하며 실제 승인과 공동 파일 검토는 PR로 진행한다.
+최신 dev8b와 미병합 PR27f908의 원본 커밋을 개인 브랜치에 보존해 통합하고 dev 대상 초안 PR로 제출한다.
+앱/프론트/API/Flyway/의존성 버전·서비스 정책은 변경하지 않는다. A06/A08/A10·운영 복원/배포는 이번 범위 밖이다.
+[복원 설명](db-recovery.md), [검증 결과](test-results/a12-db-recovery.md)를 따른다.

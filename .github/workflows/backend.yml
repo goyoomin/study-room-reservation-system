@@ -42,3 +42,5 @@ jobs:
         run: python3 backend/scripts/verify_backend_container.py
       - name: 실제 HTTP 응답의 OpenAPI 계약과 통합 회귀 검사
         run: python3 backend/scripts/verify_api_contract.py
+      - name: 격리된 PostgreSQL 백업·복원과 서비스 회복 검사
+        run: python3 backend/scripts/verify_db_recovery.py
