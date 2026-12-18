@@ -1,0 +1,18 @@
+# A06 룸 관리 로컬 통합 검증 기록
+
+- 기준: dev `c218ec97bd9d17610fe3bf64d0fa4a6bfff2ba94` 위 고유민 미커밋 작업 트리. PR 승인이나 병합을 의미하지 않는다.
+- 2026-12-18 UTC, Linux ARM64, Java 21, Node 24.22.2/npm 11.19.1, 격리된 PostgreSQL 17 계열, Chromium headless shell 1254.
+- 백엔드 `./gradlew clean test bootJar --no-daemon --console plain --max-workers=2`: 총 150건, 실패·오류·건너뜀 0. 실제 HTTP 세션과 DB에서 익명401, USER403, ADMIN 허용, CSRF 누락403, 감사 작업자 및 권한 변경 후 세션 무효화를 확인했다. 이전 임시 테스트 보안 체인을 쓰는 검사는 실제 세션 검증과 별도로 유지한다.
+- 프론트 `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`: Node 4건 및 Vitest 34건 통과, 타입·린트·빌드 성공. `npm ci`는 새 폴더의 설치가 오래 걸려 두 번 중단했다. 기존 A06의 package-lock과 최신 dev 잠금 파일이 바이트 단위로 동일함을 확인하고 기존 node_modules를 로컬 링크로 사용했다. 새 `npm ci` 성공으로 기록하지 않는다.
+- `python3 scripts/validate_docs.py`, `python3 -m unittest discover -s scripts/tests -q`: API/문서 검사 및 PR 경로 7건 통과. 이 기록 추가 후 재실행하여 통과했다.
+- `npm run test:browser -- --workers=1`: 기존 headless Chromium 1254와 로컬 라이브러리·폰트 설정 후 9건 통과(관리 3·공개 6, 320/375/1280px). 모의 API 결과다. 최초 실행은 기본 브라우저가 없어 9건 모두 시작 실패했고, 기존 브라우저로 재시도한 실행은 폰트 미설정으로 중단했다.
+- `python3 backend/scripts/verify_auth_e2e.py`: 임시 PostgreSQL·JAR·주피터 하위 경로·실제 HTTP·Chromium에서 7건 통과. 관리 룸 로그인·등록·수정·비활성화·재활성화를 데스크톱·모바일에서 확인했다. 첫 실행은 신규 테스트가 기존 최초 운영자 생성과 충돌하고 모바일에서 중복 문구 선택에 실패하여 5통과/2실패했다. 검사 순서와 해당 룸으로 선택 범위를 고친 뒤 격리 DB에서 전체 재실행했다.
+- 브라우저 테스트의 관리자 승격은 실행기가 만든 이름이 검증된 임시 컨테이너의 가상 계정에 한정된 SQL이다. 실제 계정 관리 명령 테스트도 기존 E2E에 별도로 포함된다.
+- A07 예약 생성 API와의 실제 HTTP 경합, A05 공개 가용성 화면과의 통합, 학교 SSO/운영 환경, 최종 원격 CI 및 팀원 리뷰는 미완료다. 기존 A06 원본 폴더와 운영 DB를 수정하지 않았다.
+
+## PR 제출 전 재검증 — 2026-12-18 04:21~04:24 UTC
+
+- 동일한 dev 기준과 제품 작업 트리에서 백엔드 `clean test bootJar --no-daemon --console plain --max-workers=2`: 150건, 실패·오류·건너뜀 0, exit 0.
+- `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`: Node 4건·Vitest 34건 및 타입·린트·빌드 통과, exit 0. 앞서 기록한 기존 의존성 링크를 사용했다.
+- 문서 검사 및 경로 규칙 7건 통과. 실제 서버·임시 PG 브라우저 7건 통과, 모의 API 반응형 9건 통과.
+- 재검증 중 두 브라우저 검사를 동시에 시작해 공통 결과 디렉터리가 겹칠 수 있음을 발견했다. 모의 검사는 7건 성공 후 의도적으로 중단했고, 실제 서버 검사를 마친 다음 모의 검사를 순차 재실행하여 9건 성공했다. 중단한 실행을 통과로 세지 않는다.
