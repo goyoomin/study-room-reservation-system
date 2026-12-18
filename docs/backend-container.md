@@ -5,9 +5,9 @@
 담당은 송원진이며 프론트/Actions 취합 담당 고유민과의 공동 파일 영향은 [협업 기록](collaboration.md)에 남긴다.
 
 2026-12-18 통합 기준은 dev `7da841a`와 PR23 `c7ac5c8`이다. PR10/12/17은 실제 병합됐고,
-PR19/21/23의 승인·dev 병합은 남아 PR25를 초안으로 유지한다. 이번 동기화는 문서만 변경하며
-앱·테스트·의존성/lock·Flyway·Docker/Compose·CI 설정은 이전 PR25 `51ee0fe`와 동일하다.
-최신 실행 결과와 Docker 연결 중단 후 별도 복구 결과는 [검증 기록](test-results/a12-backend-container.md)의 마지막 절을 따른다.
+PR19/21/23의 승인·dev 병합은 남아 PR25를 초안으로 유지한다. 선행 동기화 `ca5258f`에서는 문서만 변경했다.
+후속 보완은 검사 자원 정리의 일시 연결 장애 처리와 운영자 E2E의 응답 대기 조건이며, 서비스 앱·의존성/lock·Flyway·Docker/Compose는 유지한다.
+최신 실행 결과와 중간 실패·정리 복구는 [검증 기록](test-results/a12-backend-container.md)의 마지막 절을 따른다.
 
 ## 빌드와 기동
 
@@ -112,6 +112,7 @@ docker compose --profile app down
 python3 backend/scripts/verify_compose.py
 python3 backend/scripts/verify_build_context.py
 python3 backend/scripts/verify_backend_container.py
+python3 -m unittest discover -s backend/scripts/tests -v
 ~~~
 
 컨텍스트 검사는 고정 가상 파일만 있는 임시 디렉터리에서 실제 Docker CLI가 보내는 tar를 루프백 수신기로 검사한다.
@@ -122,7 +123,14 @@ python3 backend/scripts/verify_backend_container.py
 검사 종료 시 해당 프로젝트의 볼륨과 이미지까지 정리하고 기존 개발 DB·미리보기에는 접근하지 않는다.
 비공개 검사 로그는 무시된 backend/build/tmp/container-check/에 0600으로 저장한다.
 
-backend-test CI가 JAR 검사, 기존 Compose DB 검사, 실제 CLI 컨텍스트 검사, 이 8개 실제 컨테이너 검사를 실행한다.
+[공통 정리 함수](../backend/scripts/compose_cleanup.py)는 이 검사의 UUID 프로젝트와 같은 UUID 이미지 태그만 허용한다.
+정리 중 Docker 통신이 일시적으로 끊기면 전체 정리 제한 시간 60초 안에서만 다시 시도한다.
+화면/API 테스트 자체를 재시도하지 않으며 원래 실패를 성공으로 바꾸지 않는다.
+권한/Compose 설정 오류, 다른 컨테이너가 사용하는 이미지, 응답 시간 초과와 제한 시간 내 연결 미복구는 실패다.
+정상 명령 종료 후에도 해당 UUID의 컨테이너·볼륨·이미지가 남으면 실패한다. 강제 이미지 삭제·전역 prune·다른 Docker 소켓 전환은 하지 않는다.
+외부 데몬 중단의 원인을 해결하거나 무한 재시작하는 기능은 아니다.
+
+backend-test CI가 JAR 검사, 기존 Compose DB 검사, 정리 함수 회귀, 실제 CLI 컨텍스트 검사, 이 8개 실제 컨테이너 검사를 실행한다.
 CI에는 운영 Secrets나 레지스트리 업로드를 추가하지 않는다.
 현재 HTTP 개발 환경의 SESSION_COOKIE_SECURE=false는 HTTPS 운영 배포 전에 반드시 변경한다.
 운영 전에는 프론트 이미지/Nginx 동일 출처, HTTPS/Secure 쿠키, 신뢰 프록시, DB 계정 최소 권한,
