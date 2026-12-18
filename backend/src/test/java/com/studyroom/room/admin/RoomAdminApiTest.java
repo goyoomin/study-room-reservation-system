@@ -100,6 +100,28 @@ class RoomAdminApiTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM rooms", Long.class)).isZero();
     }
 
+    @Test void rawFractionalCapacityIsRejectedWithoutRounding() throws Exception {
+        String payload = "{\"name\":\"정밀도 검증\",\"location\":\"1층\",\"capacity\":1.0000000000000001,\"status\":\"ACTIVE\"}";
+        mvc.perform(post("/api/v1/admin/rooms").with(admin()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        long id = jdbc.queryForObject("INSERT INTO rooms(name,location,capacity,status) VALUES ('기존 룸','1층',4,'ACTIVE') RETURNING id", Long.class);
+        mvc.perform(patch("/api/v1/admin/rooms/{id}", id).with(admin()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"capacity\":100.000000000000001}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        assertThat(jdbc.queryForObject("SELECT capacity FROM rooms WHERE id=?", Integer.class, id)).isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs", Long.class)).isZero();
+    }
+
+    @Test void malformedNonObjectAndTrailingJsonAreValidationErrors() throws Exception {
+        for (String body : new String[]{"null", "[]", "123", "{", "{} {}"}) {
+            mvc.perform(post("/api/v1/admin/rooms").with(admin()).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM rooms", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs", Long.class)).isZero();
+    }
+
     @Test void duplicateNameIsConflictAndProblemDoesNotLeakDatabaseDetails() throws Exception {
         String body = "{\"name\":\"Study Room\",\"location\":\"1층\",\"capacity\":4,\"status\":\"INACTIVE\"}";
         mvc.perform(post("/api/v1/admin/rooms").with(admin()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))

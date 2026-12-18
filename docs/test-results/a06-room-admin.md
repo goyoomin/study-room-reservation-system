@@ -16,3 +16,11 @@
 - `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`: Node 4건·Vitest 34건 및 타입·린트·빌드 통과, exit 0. 앞서 기록한 기존 의존성 링크를 사용했다.
 - 문서 검사 및 경로 규칙 7건 통과. 실제 서버·임시 PG 브라우저 7건 통과, 모의 API 반응형 9건 통과.
 - 재검증 중 두 브라우저 검사를 동시에 시작해 공통 결과 디렉터리가 겹칠 수 있음을 발견했다. 모의 검사는 7건 성공 후 의도적으로 중단했고, 실제 서버 검사를 마친 다음 모의 검사를 순차 재실행하여 9건 성공했다. 중단한 실행을 통과로 세지 않는다.
+
+## 리뷰 보완 — JSON 숫자 정밀도 (2026-12-18 UTC)
+
+- PR #30 송원진 리뷰의 원시 JSON 소수 정밀도 지적을 반영했다. 수정 전 HTTP 회귀 테스트에서 `1.0000000000000001`이 201로 수용되어 실패하는 것을 재현했다.
+- A06 룸 관리 요청만 별도 JSON 파서로 소수를 BigDecimal 정밀도로 읽는다. 전역 매퍼와 다른 API는 바꾸지 않는다. POST `1.0000000000000001`, PATCH `100.000000000000001`은 400이고 DB 및 감사 이력을 변경하지 않는다. null·배열·숫자·깨진 JSON·뒤따르는 JSON도 400으로 검증한다.
+- 수정 후 `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain --max-workers=2`: 152건, 실패·오류·건너뜀 0. 실제 PostgreSQL·ADMIN HTTP 검증 포함.
+- 기존 `verify_auth_e2e.py`: 격리된 실제 PostgreSQL/JAR/Jupyter 경로 Chromium 7건 성공. 2026-12-18 06:18~06:21 UTC, Linux ARM64 / Java21. 실행 트리는 직전 `da121e4` 위 수정이며 커밋 전 검증이다.
+- PR #21과의 실제 예약 생성 경합 및 A05 화면 최종 통합은 여전히 후속이다.
