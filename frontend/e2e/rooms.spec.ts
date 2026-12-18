@@ -7,7 +7,7 @@ test('공개 룸 목록·상세와 인증 화면이 같은 라우터에서 연�
   await page.goto('./')
   await expect(page.getByRole('heading', { name: '스터디룸', exact: true })).toBeVisible()
   const room = page.getByRole('link', { name: /통합 검증 스터디룸/ })
-  await expect(room).toHaveAttribute('href', /rooms\/9007199254740993$/)
+  await expect(room).toHaveAttribute('href', /rooms\/9007199254740995$/)
   await room.click()
   await expect(page.getByRole('heading', { name: '통합 검증 스터디룸', exact: true })).toBeVisible()
   await expect(page.getByText('가상 시설 2층', { exact: true })).toBeVisible()
