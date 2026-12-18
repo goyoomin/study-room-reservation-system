@@ -1,6 +1,6 @@
 # A07-2 예약 시간 검증 결과
 
-- 담당: 송원진. 고유민 검토·승인 및 dev 병합 대기.
+- 담당: 송원진. 고유민 검토·승인 및 dev 병합 대기. 최신 통합 결과는 마지막 절을 기준으로 한다.
 - 실행 완료 시각 UTC: 2026-12-14T06:51:57Z.
 - 브랜치: `wonjin/feature-a07-reservation-time-policy`, 분기 기준 `5109f7d6ff8e71aec4f0427b1470958c924dfbac`.
 - 검증한 구현 SHA: `c042f904693f6222bdbab4eacc07071c3e4e5ede`.
@@ -110,3 +110,31 @@ A03/A04와 공통 룸 잠금이 dev에 반영된 현재 상태로 사용 계약 
 제품 내용 추가가 없는 동기화이므로 새 독립 리뷰를 파견했다고 기록하지 않는다. 양쪽 merge diff 대조와 기존 전체 검증을 실행했다.
 인증/공개 룸 브라우저 성공은 예약 생성·가용성 API·예약/제한 경합·예약 화면·전체 A07/A11 수용 완료를 뜻하지 않는다.
 상대의 실제 승인과 병합은 별도 대기다. 기존 서버/DB·미리보기/계정·원본 작업폴더의 미커밋 파일은 보존했다.
+
+## A05 계산·조회 코어 병합 후 최신 dev 회귀 — 2026-12-18 UTC
+
+송원진 실행. PR12가 고유민 승인 후 병합된 최신 dev `c218ec97bd9d17610fe3bf64d0fa4a6bfff2ba94`를 기존 PR17에 통합했다.
+검증 제품 SHA: `03e20daae18e3e09cdeddfd052935997117dcd77`. 협업 문서의 PR12/PR17 이력 두 절만 충돌해 모두 보존했다.
+원래 시간 검증기·오류·40개 테스트는 바이트 단위로 이전PR17/head599997a와 같다. 이를 제외한 제품/테스트·프론트·CI·의존성/lock·Flyway는 최신 dev와 같다.
+이번에 직접 수정한 파일은 선행 상태/실제 결과/협업 문서3개뿐이며 dev에서 이미 병합된 A05 코어를 상속한다.
+A05 API/화면 PR19 및 실제 예약 생성 PR21을 역병합하지 않았고 기본 정책이나 동작은 변경하지 않았다.
+
+| 검증 | 명령/범위 | 실제 결과 |
+|---|---|---|
+| 전체 서버·실행JAR | `./backend/gradlew -p backend clean test bootJar --max-workers=2 --no-daemon --console plain` | PASS163건·실패/오류/skip0·50.43초·exit0 |
+| 시간·가용 코어 XML 대조 | 시간40·계산22·점유조회16 | 기존125+dev상속38=163건, 세 코어 모두 실패/오류/skip0 |
+| 프론트 독립 설치·테스트 | `npm ci --no-fund`, `npm test` | PASS Node4+Vitest18·각exit0 |
+| 타입·린트·빌드 | `npm run typecheck`, `npm run lint`, `npm run build` | 각각 PASS·exit0 |
+| 실제 인증·공개룸 브라우저 | `python3 backend/scripts/verify_auth_e2e.py` | PASS5개·19.2초·실제PG/JAR/Jupyter경로Vite/Chromium |
+| 모의 반응형 | `npm run test:browser -- --workers=1` | PASS6개·2.4초·실제검사와순차실행 |
+| Compose DB | `python3 backend/scripts/verify_compose.py` | PASS3개·정상/행값차단/잘못된암호구분 |
+| 문서/명세·PR규칙 | `python3 scripts/validate_docs.py`, `python3 -m unittest discover -s scripts/tests -v` | PASS20operation/23schema/16계약·규칙7 |
+| 기존 화면·원본 보존 | metadata 바이트대조·UI/health·원본status | metadata동일·양쪽200·원본미추적8개유지 |
+
+실행 환경: Linux ARM64/Java21.0.13.1+2/Gradle9.9.3/Node24.22.2/npm11.19.1/고정PG17.12/Playwright1.65.2.
+개인 Docker 소켓·ActiveProcessorCount2/Gradle worker2와 기존 브라우저 라이브러리/폰트 캐시를 사용했다. 별도호스트설치·서비스변경·기존DB/계정변경은 없다.
+확인 UTC: 2026-12-18T05:33:56.108729+00:00. 실제 명령별 시작/종료·검증 SHA·exit code를 로컬근거에 보관했다. Gradle10 예정 제거·JVM CDS·색상환경 경고는 그대로 구분한다.
+최종 문서 SHA의 원격 CI5개는 실제 실행 후 PR17 Checks/이슈16에 기록하며 로컬성공으로 대신하지 않는다.
+기존 고유민 리뷰의 최신 dev 반영·재검증 요청에 대한 유지보수이며 새 독립 리뷰를 파견했다고 기록하지 않는다.
+인증/공개룸 브라우저5건은 예약생성·가용성API/화면·쓰기경합·전체A07/A11검증이 아니다.
+고유민 실제 승인·dev병합과 후속PR21 연결은 별도다. 기존원본파일/미리보기/데모계정을 보존했고 자기승인·PR병합·배포는 수행하지 않았다.
