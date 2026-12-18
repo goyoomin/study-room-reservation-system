@@ -1,0 +1,13 @@
+.reservation-search { margin-bottom: 2rem; }
+.reservation-search > p:first-child { margin-top: 0; color: #52645a; }
+.reservation-filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.reservation-filters label { display: grid; gap: .4rem; min-width: 0; }
+.reservation-filters input,.reservation-filters select { width: 100%; min-width: 0; padding: .65rem; font: inherit; color: inherit; border: 1px solid #a9bbb0; border-radius: .4rem; background: white; }
+.reservation-results { display: grid; gap: 1rem; list-style: none; margin: 0; padding: 0; }
+.reservation-results li { min-width: 0; }
+.reservation-row-heading { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.reservation-row-heading h2,.reservation-row-heading strong { overflow-wrap: anywhere; min-width: 0; }
+.reservation-results dl { display: grid; gap: .6rem; margin-bottom: 0; }
+.reservation-results dl > div { display: grid; grid-template-columns: 6rem minmax(0,1fr); gap: .5rem; }
+.reservation-results dd { overflow-wrap: anywhere; }
+@media(max-width:600px) { .reservation-filters { grid-template-columns: minmax(0,1fr); } }
