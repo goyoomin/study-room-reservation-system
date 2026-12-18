@@ -18,8 +18,7 @@ const roomPageSchema = z.strictObject({
   totalElements: z.number().int().nonnegative(),
 })
 
-const roomDetailSchema = roomSchema.extend({
-  bookingPolicy: z.strictObject({
+export const bookingPolicySchema = z.strictObject({
     timezone: z.literal('Asia/Seoul'),
     businessOpen: z.string(),
     businessClose: z.string(),
@@ -27,7 +26,9 @@ const roomDetailSchema = roomSchema.extend({
     minReservationMinutes: z.number().int().positive(),
     maxReservationMinutes: z.number().int().positive(),
     bookingWindowDays: z.number().int().positive(),
-  }),
+  })
+const roomDetailSchema = roomSchema.extend({
+  bookingPolicy: bookingPolicySchema,
   serverNow: z.iso.datetime({ offset: true }),
 })
 
