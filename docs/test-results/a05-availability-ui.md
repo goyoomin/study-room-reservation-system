@@ -1,6 +1,6 @@
 # A05-3 API·화면 통합 검증
 
-담당 송원진 / 상대 승인·선행 PR 병합 대기. 사용자 요청에 따라 실제 확인 가능한 화면을 연결했다.
+담당 송원진 / PR19 상대 승인 대기. 선행 PR12는 승인·병합됐으며 최신 실행 결과는 마지막 절을 기준으로 한다. 사용자 요청에 따라 실제 확인 가능한 화면을 연결했다.
 검증한 구현 SHA: `d3086fd5f979b79c20968f268e2091b8b6cbe943`. 커밋 후 E2E7개를 다시 실행해18.3초 성공을 확인했다(UTC 확인 시각: 2026-12-14T08:27:40Z).
 
 환경: Linux ARM64, Java21/Boot4.1.3/Gradle9.9.3, Node24/npm11, 실제 PG17.12,
@@ -40,7 +40,9 @@ E2E는 별도 관리자 JVM의 세션 철회와 기존 인증 desktop/mobile, �
 브라우저에는 캐시의 런타임 라이브러리/폰트만 적용했다. 실행기가 만든 임시 자원은 종료 시 정리한다.
 Gradle10 예정 제거·NO_COLOR/폰트 환경 등의 경고를 무경고 성공으로 기록하지 않는다.
 
-## 한계와 남은 수용 조건
+## 최초 제출 시 한계와 남은 수용 조건
+
+아래 선행 승인·병합 대기 상태는 당시 기록이다. PR12 병합 후 재검증 상태는 마지막 절을 따른다.
 
 테스트용 모의 응답과 실제 DB·브라우저 실행을 구분한다. 실제 학교 SSO 경유 Windows 브라우저는
 대신 조작하지 않았고, 사용자가 로그인한 Jupyter 접속 주소로 미리보기를 제공한다.
@@ -128,3 +130,32 @@ dev8b의 tree가 이미 반영한 원본Auth886과 같고 원본886/coreceaf가 
 확인 UTC 2026-12-18T02:50:31.908248+00:00. 최종 문서 커밋과 같은 SHA의 원격CI는 PR19 Checks/이슈18에 별도로 기록한다.
 새 독립 리뷰를 파견했다고 기록하지 않으며, 원본 비교·파일tree 증명·기존 전체 회귀를 수행했다.
 PR은 DRAFT로 유지하고 상대승인/선행PR12 실제 병합 후 회귀를 별도로 남긴다. 이 결과는 예약 생성/취소/제한 쓰기·전체A11/A12 완료나 운영 배포를 뜻하지 않는다.
+
+## 선행 PR12 실제 병합 후 회귀 — 2026-12-18 UTC
+
+송원진 실행. 고유민의 PR12 APPROVED 리뷰6404364676과 dev 병합(03:45:47 UTC)을 확인했다.
+최신 dev `c218ec97bd9d17610fe3bf64d0fa4a6bfff2ba94`를 기존 PR19에 통합한 제품 SHA: `8b1286669efc002562e3c717e5ed67b86374f8e7`.
+협업 문서의 PR19 고유 이력 두 절만 충돌했고 incoming에 새 내용이 없음을 확인해 모두 보존했다. 병합 전후 전체 파일 tree가 같다.
+이번 작업의 최종 변경은 현재 선행 상태·검증 결과·협업 안내 세 문서뿐이다. API/화면/테스트/CI·의존성/lock/Flyway 정책은 변경하지 않았다.
+
+| 검증 | 명령/환경 | 실제 결과 |
+|---|---|---|
+| 서버 전체/JAR | `./backend/gradlew -p backend clean test bootJar --max-workers=2 --no-daemon --console plain` | PASS142·실패/오류/skip0·52.25초·exit0 |
+| 프론트 독립 설치 | `npm ci --no-fund` | PASS·exit0 |
+| 프론트 테스트 | `npm test` | PASS Node4+Vitest29·exit0 |
+| 타입/린트/빌드 | `npm run typecheck`, `npm run lint`, `npm run build` | 각각 PASS·exit0 |
+| 실제 인증/룸/가용성 | `python3 backend/scripts/verify_auth_e2e.py` | PASS9·22.1초·실제 PG/JAR/Jupyter 경로 Vite/Chromium |
+| 모의 룸 반응형 | `npm run test:browser -- --workers=1` | PASS6·2.4초·실제 검증과 순차 실행 |
+| Compose | `python3 backend/scripts/verify_compose.py` | PASS3·정상/행값 차단/잘못된 암호 구분 |
+| 문서/PR 정책 | `python3 scripts/validate_docs.py`, `python3 -m unittest discover -s scripts/tests -v` | PASS20operation/23schema/16계약·규칙7 |
+| 기존 화면 보존 | 기존metadata 바이트 대조·UI/health 조회 | metadata 동일·양쪽200·재시작/계정 변경 없음 |
+
+실행 환경: Linux ARM64, Java21.0.13.1+2, Gradle9.9.3, Node24.22.2/npm11.19.1, 고정 PostgreSQL17.12, Playwright1.65.2.
+개인 Docker 소켓·ActiveProcessorCount2/Gradle worker2와 기존 브라우저 라이브러리/폰트 캐시를 사용했다. 새 호스트 설치/서비스 변경은 없다.
+실행 UTC: 2026-12-18T05:02:22.242368+00:00. 실제 명령별 시작/종료 시각·SHA·exit code와 로그는 로컬 검증 근거에 보관했다.
+Gradle10 예정 제거·JVM CDS·색상 환경 경고는 그대로 구분한다. 실패·skip을 성공으로 계수하지 않았다.
+
+PR12 승인·병합 대기와 그 이후 A05 회귀 조건은 이번 실행으로 해소했다. 최종 문서 SHA의 원격 CI 결과는 PR19 Checks와 이슈18에 확인 후 기록한다.
+현재 작업은 코드 변경 없는 이력·문서 정리와 전체 회귀이므로 새 독립 리뷰를 파견하지 않았으며, 기존 검토와 이번 양쪽 파일 비교를 구분한다.
+PR19의 고유민 승인·실제 dev 병합, A06/A08/A10 쓰기 후 캐시 통합, 예약 생성/경합·전체A11/A12·학교SSO/Windows 직접 조작·운영HTTPS/배포는 별도다.
+원래 작업폴더의 untracked6·기존 실행 미리보기·데모 계정을 보존했다. 자기 승인/병합/배포/운영DB 변경은 수행하지 않았다.
