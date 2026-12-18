@@ -24,3 +24,9 @@
 - 수정 후 `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain --max-workers=2`: 152건, 실패·오류·건너뜀 0. 실제 PostgreSQL·ADMIN HTTP 검증 포함.
 - 기존 `verify_auth_e2e.py`: 격리된 실제 PostgreSQL/JAR/Jupyter 경로 Chromium 7건 성공. 2026-12-18 06:18~06:21 UTC, Linux ARM64 / Java21. 실행 트리는 직전 `da121e4` 위 수정이며 커밋 전 검증이다.
 - PR #21과의 실제 예약 생성 경합 및 A05 화면 최종 통합은 여전히 후속이다.
+
+## PR #17 병합 후 dev 반영 (2026-12-18 UTC)
+
+- dev `7da841ac8f8432a4e550fb2c81180a128f77f1ec`를 개인 브랜치에 통합하고 `docs/collaboration.md` 충돌에서 A06·A07 양쪽 기록을 보존했다. 검증 제품 트리 `7115f37eea7375e0e293478fdf3528ea731a8dc6`.
+- 07:27~07:29 UTC Linux ARM64/Java21, 전체 `clean test bootJar --no-daemon --console plain --max-workers=2`: 실제 PostgreSQL 포함 192건, 실패·오류·건너뜀 0. 문서/API와 PR 경로 규칙 7건 통과.
+- 격리된 실제 PostgreSQL/JAR/Jupyter 경로 Chromium E2E 7건 성공. 기존 프론트 코드는 이전 검증 커밋과 동일하다. A07 실제 예약 생성과의 경합 및 A05 화면 최종 통합은 여전히 후속이다.
