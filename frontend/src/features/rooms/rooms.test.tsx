@@ -11,6 +11,8 @@ const room = {
 const policy = { timezone: 'Asia/Seoul', businessOpen: '09:00', businessClose: '22:00', slotMinutes: 30,
   minReservationMinutes: 30, maxReservationMinutes: 180, bookingWindowDays: 14 }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const stubRooms = (roomFetch: (input: string, init?: RequestInit) => Promise<Response>) => vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+  String(input).includes('/auth/me') ? Promise.resolve(json({ code: 'AUTHENTICATION_REQUIRED' }, 401)) : roomFetch(input, init))
 const renderAt = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
@@ -18,7 +20,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 describe('스터디룸 조회', () => {
   it('목록과 정확한 문자열 ID 링크를 표시한다', async () => {
     const fetchMock = vi.fn().mockResolvedValue(json({ content: [room], page: 0, size: 20, totalElements: 1 }))
-    vi.stubGlobal('fetch', fetchMock)
+    stubRooms(fetchMock)
     renderAt('/')
     expect(await screen.findByRole('link', { name: /가상 스터디룸/ })).toHaveAttribute('href', '/rooms/9007199254740993')
     expect(screen.getByText('2층')).toBeInTheDocument()
@@ -28,7 +30,7 @@ describe('스터디룸 조회', () => {
   })
 
   it('빈 목록을 알린다', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ content: [], page: 0, size: 20, totalElements: 0 })))
+    stubRooms(vi.fn().mockResolvedValue(json({ content: [], page: 0, size: 20, totalElements: 0 })))
     renderAt('/')
     expect(await screen.findByText('표시할 스터디룸이 없습니다.')).toBeInTheDocument()
   })
@@ -36,7 +38,7 @@ describe('스터디룸 조회', () => {
   it('목록 실패 후 다시 시도할 수 있다', async () => {
     const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError('offline'))
       .mockResolvedValueOnce(json({ content: [room], page: 0, size: 20, totalElements: 1 }))
-    vi.stubGlobal('fetch', fetchMock)
+    stubRooms(fetchMock)
     renderAt('/')
     expect(await screen.findByRole('alert')).toHaveTextContent('불러오지 못했습니다')
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
@@ -47,7 +49,7 @@ describe('스터디룸 조회', () => {
   it('다음 페이지를 서버에서 다시 조회한다', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(json({ content: [room], page: 0, size: 20, totalElements: 21 }))
       .mockResolvedValueOnce(json({ content: [{ ...room, id: '2', name: '두 번째 공간' }], page: 1, size: 20, totalElements: 21 }))
-    vi.stubGlobal('fetch', fetchMock)
+    stubRooms(fetchMock)
     renderAt('/')
     await screen.findByText('가상 스터디룸')
     fireEvent.click(screen.getByRole('button', { name: '다음' }))
@@ -58,7 +60,7 @@ describe('스터디룸 조회', () => {
 
   it('상세와 서버에서 받은 영업시간을 표시한다', async () => {
     const fetchMock = vi.fn().mockResolvedValue(json({ ...room, bookingPolicy: policy, serverNow: '2026-12-05T00:00:00Z' }))
-    vi.stubGlobal('fetch', fetchMock)
+    stubRooms(fetchMock)
     renderAt('/rooms/9007199254740993')
     expect(await screen.findByRole('heading', { name: '가상 스터디룸' })).toBeInTheDocument()
     expect(screen.getByText('09:00 – 22:00')).toBeInTheDocument()
@@ -67,7 +69,7 @@ describe('스터디룸 조회', () => {
 
   it('없는 룸과 잘못된 ID를 안전하게 안내한다', async () => {
     const fetchMock = vi.fn().mockResolvedValue(json({ code: 'ROOM_NOT_FOUND' }, 404))
-    vi.stubGlobal('fetch', fetchMock)
+    stubRooms(fetchMock)
     const { unmount } = renderAt('/rooms/123')
     expect(await screen.findByRole('heading', { name: '스터디룸을 찾을 수 없습니다' })).toBeInTheDocument()
     unmount()
@@ -78,7 +80,7 @@ describe('스터디룸 조회', () => {
   })
 
   it('명세와 다른 서버 응답은 오류로 처리한다', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ content: [{ ...room, id: 10 }], page: 0, size: 20, totalElements: 1 })))
+    stubRooms(vi.fn().mockResolvedValue(json({ content: [{ ...room, id: 10 }], page: 0, size: 20, totalElements: 1 })))
     renderAt('/')
     expect(await screen.findByRole('alert')).toHaveTextContent('불러오지 못했습니다')
   })
