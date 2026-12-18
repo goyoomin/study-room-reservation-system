@@ -4,6 +4,11 @@
 현재는 개발용 단일 백엔드 실행 기반이다. 프론트 이미지·Nginx·HTTPS·운영 DB 권한 분리·배포는 후속 공동 작업이다.
 담당은 송원진이며 프론트/Actions 취합 담당 고유민과의 공동 파일 영향은 [협업 기록](collaboration.md)에 남긴다.
 
+2026-12-18 통합 기준은 dev `7da841a`와 PR23 `c7ac5c8`이다. PR10/12/17은 실제 병합됐고,
+PR19/21/23의 승인·dev 병합은 남아 PR25를 초안으로 유지한다. 이번 동기화는 문서만 변경하며
+앱·테스트·의존성/lock·Flyway·Docker/Compose·CI 설정은 이전 PR25 `51ee0fe`와 동일하다.
+최신 실행 결과와 Docker 연결 중단 후 별도 복구 결과는 [검증 기록](test-results/a12-backend-container.md)의 마지막 절을 따른다.
+
 ## 빌드와 기동
 
 Java 21, Docker Server와 Compose가 필요하다. 저장소 루트에서 실행한다.

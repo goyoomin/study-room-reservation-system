@@ -104,3 +104,59 @@ A06/A08/A10과 전체 A11은 이 검증에 포함되지 않는다.
 기존 메타데이터의 컨테이너명·backend PID/JAR를 확인한 뒤 본인 미리보기 DB만 start했다.
 호스트 임시 DB 포트가 달라져 각 기존 백엔드의 DB_PORT만 갱신해 재기동했다. 계정·룸·예약을 다시 seed하거나 삭제하지 않았다.
 네 백엔드의 health200을 확인했다. 원래 브랜치/미커밋/프론트 서버와 기존 데이터는 보존했다.
+
+## 최신 선행 통합 재검증 — 2026-12-18 UTC
+
+앞 절은 12-15~16 당시 기록이다. 아래가 이번 통합과 실행의 최신 결과이며 과거 실패를 소급해 성공으로 바꾸지 않는다.
+
+최신 dev `7da841ac8f8432a4e550fb2c81180a128f77f1ec`에서 PR10/12/17의 실제 병합을 확인했다.
+PR23 `c7ac5c809e0aebb2c547f8de8f2786f853eb0fac`에는 PR21 `afcad9b`와 PR19 `00acc19`가 포함된다.
+두 선행은 merge `9a06b11`·`dc6aa5b`로 원본 이력을 보존해 통합했다.
+dev 충돌18파일과 PR23의 협업 문서 충돌1파일은 기존 기능/단언과 양쪽 기록을 유지했다.
+통합 제품 SHA는 `dc6aa5bcfb24ed3a3d9c50b7fb0322149e49dc97`이다.
+기존 PR25 `51ee0fe` 대비 변경11파일은 문서뿐이며 실행 코드·테스트·의존성/lock·Flyway·Docker/Compose·CI는 바이트 동일하다.
+최종 문서 커밋의 원격 CI 결과는 PR25 Checks와 이슈24에서 별도로 확인한다.
+
+환경은 Linux ARM64/Java21.0.13.1/Gradle9.9.3/Node24.22.2/npm11.19.1/Docker29.6.2/Compose5.2.0이다.
+PostgreSQL17.12·Temurin JRE digest와 Playwright1.65.2, 기존 테스트 시나리오는 바꾸지 않았다.
+
+| 요구 범위 | 실제 명령·확인 | 결과 |
+| --- | --- | --- |
+| 서버 전체 | 위 Gradle clean test bootJar, 13:40~13:42 UTC | 264건, 실패·오류·skip0, exit0/83.02초 |
+| 프론트 | 새 npm ci 후 npm test/typecheck/lint/build | Node4+Vitest73, 모두 exit0 |
+| 실제 브라우저 | python3 backend/scripts/verify_auth_e2e.py | 호스트 JAR·실제PG·Jupyter 경로13개/40.0초, 명령 exit0/50.16초, 최종DB ACTIVE2·서로 다른 회원2 |
+| 모의 화면 | npm run test:browser -- --workers=1 | 6개/2.4초, exit0 |
+| 기존 DB | python3 backend/scripts/verify_compose.py | 3개, exit0/13.42초 |
+| 컨텍스트 | python3 backend/scripts/verify_build_context.py | 실제 CLI의 필수 JAR 포함·개인 설정/소스/임시 로그/다른 JAR 제외, exit0 |
+| 실제 컨테이너 | python3 backend/scripts/verify_backend_container.py | 8개 그룹/68.68초, 세션·예약·DB 장애/복구·재시작·잘못된 암호와 자기 자원 정리, exit0 |
+| 계약/PR 규칙 | python3 scripts/validate_docs.py / python3 -m unittest discover -s scripts/tests -v | API20동작·23schema·16계약과 PR 규칙7개 통과, 문서 변경 후 재검사 |
+| 추가 Docker 브라우저 | 별도 로컬 verify_container_playwright.py, 13:44:36~13:46:00 UTC | 13개/40.0초·최종DB2/회원2 통과, 종료 정리 실패로 전체 명령 exit1 |
+| 추가 검사 후 정리 | 연결 복구 후 UUID 전용 cleanup_own_test.py | 해당 프로젝트/볼륨/이미지 정리와 잔여0 확인, 별도 exit0 |
+| 기존 화면 보존 | 원래 미리보기 DB/서버 대조 후 복구 | 회원·룸·예약·제한 전체 행 불변, UI/health200 |
+
+로컬 서버는 CPU2/worker2와 Spring test context cache maxSize1을 환경에 명시했다.
+일반설정 전체 CI와 구분하며 제품 설정이나 CI 설정에 이 제한을 추가하지 않았다.
+13:40~13:44의 기본 회귀 명령은 모두 exit0이었다. 별도 Docker 브라우저 실행의 exit1을 여기에 합쳐 전체 성공으로 세지 않는다.
+
+### 별도 Docker 브라우저와 환경 중단의 구분
+
+기존 E2E13개/fixture를 그대로 사용하고 HTTP 백엔드만 Compose 컨테이너로 바꾼 로컬 어댑터를 실행했다.
+이미지 안 JAR와 호스트 빌드의 SHA 일치, HTTP health200을 확인한 뒤 실제 가입/로그인·가용성·예약·운영자 검색·권한 변경을 검증했다.
+권한 변경 관리 JVM은 기존 테스트와 같이 호스트의 같은 JAR를 사용한다. 최종 활성 예약2건·서로 다른 회원2명을 SQL로 확인했다.
+이 추가 검사는 로컬 보충 검사이며 정규 CI에 편입했다고 표시하지 않는다.
+일반 integration-test는 호스트 JAR13개+모의6개, backend-test는 실제 컨테이너8개를 담당한다.
+
+13개 통과/최종DB 확인 이후 finally의 Compose down이 exit1이었고 전용 Docker 소켓이 사라진 상태를 확인했다.
+같은 시점 기존 admin API는503, 프론트 HTML은200이었다. cgroup OOM/프로세스 제한 초과 이벤트는0이었다.
+13:46:32 조회에는 소켓이 다시 존재했다. 호스트 서비스 변경/재시작은 요청하지 않았으며 중단·복구 주체와 근본 원인은 확정하지 못했다.
+연결 재확인 후 이번 UUID 자원만 별도 정리하고 잔여 컨테이너·볼륨0을 검사했다. 임의 비밀번호 설정 파일도 제거했다.
+원래 명령의 exit1과 별도 정리의 exit0을 각각 보존한다. 12-16 첫 Docker 브라우저 실패의 원인이 해결됐다고 단정하지 않는다.
+
+기존 admin DB는 exited255/OOMKilled=false였고 동일 컨테이너·볼륨만 start했다.
+변경된 호스트 DB 포트에 맞춰 원래 실행 소스/JAR의 본인 백엔드만 재시작했고 프론트 프로세스와 URL은 유지했다.
+재기동 전후 회원3명을 포함한 회원·룸·예약·제한 전체 행을 대조해 동일함을 확인했다.
+계정 재생성·재seed·비밀번호/역할 변경은 없지만 메모리 세션은 재로그인이 필요할 수 있다.
+기본 checkout의 기존 미추적 파일8개와 다른 worktree/미리보기 소스를 유지했다.
+
+PR19/21/23의 실제 승인·dev 병합과 고유민의 검토가 남아 PR25는 초안이다.
+A06/A08/A10·프론트 이미지/Nginx/HTTPS·운영DB 최소권한·전체A11·운영배포는 이 재검증의 완료 범위가 아니다.
