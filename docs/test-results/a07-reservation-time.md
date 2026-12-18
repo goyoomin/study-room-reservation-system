@@ -79,3 +79,34 @@ HTTP 400 매핑, 잘못된 JSON·오프셋 없는 문자열 거절, 인증·권�
 브라우저 E2E는 이 시간 코어 PR에서 실행하지 않았다. 정책/Clock 어댑터·잠금 후 현재 시각 재검증·실제 생성/동시성/API/화면은
 후속 범위이며 이 결과를 전체 A07 완료로 해석하지 않는다. 원격 CI는 push 후 동일 head에서 확인해 PR 답신에 기록한다.
 고유민 재승인·병합은 아직 수행되지 않았다.
+
+## A03 병합 후 최신 dev 통합 — 2026-12-18 UTC
+
+기준 dev `8b150161baba71f557f98ef6266716d62c2a6508`, 기존 PR17 `4b986c590d781d97c9e7d0ff7daac27a65eacf2a`.
+검증한 merge 제품 SHA: `97065ea104234d19d5c379318b5160e68e53beea`.
+표준 merge는 충돌0이며 시간 검증기/오류 타입/기존40개 테스트의 내용은 이전 PR17과 같다.
+인증·룸·프론트·서버/프론트 의존성 및 적용된 Flyway는 최신 dev와 동일하다. 새 정책/API/예약 생성 연결은 추가하지 않는다.
+A03/A04와 공통 룸 잠금이 dev에 반영된 현재 상태로 사용 계약 설명만 갱신한다.
+
+| 검증 | 명령/범위 | 실제 결과 |
+|---|---|---|
+| 서버 전체·JAR | `./backend/gradlew -p backend clean test bootJar --max-workers=2 --no-daemon --console plain` | PASS125건, 실패·오류·skip0,46초,exit0 |
+| 프론트 | `npm ci --no-fund`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` | PASS Node4+Vitest18/타입/린트/빌드,각exit0 |
+| 실제 인증·공개 룸 브라우저 | `python3 backend/scripts/verify_auth_e2e.py` | PASS5개,19.7초,실제PostgreSQL/JAR/Jupyter경로Vite/Chromium |
+| 모의 룸 반응형 | `npm run test:browser -- --workers=1` | PASS6개,exit0 |
+| 기존 Compose DB | `python3 backend/scripts/verify_compose.py` | PASS3개,정상/오류로그값차단/잘못된암호구분 |
+| 문서/계약·PR규칙 | `python3 scripts/validate_docs.py`, `python3 -m unittest discover -s scripts/tests -v` | PASS20operation/23schema/16계약 및 규칙7개 |
+| 기존 미리보기 보존 | 실행 전후 기존 서버 metadata 동일,UI/health조회 | 양쪽200,기존프로세스/데모계정변경없음 |
+
+환경: Linux ARM64/Java21.0.13.1+2/Gradle9.9.3/Node24.22.2/npm11.19.1/고정PG17.12/Playwright1.65.2.
+서버 테스트에는 기존 개인 Docker 연결과 ActiveProcessorCount2/Gradle worker2를 적용했다.
+브라우저는 기존 개인 캐시의 공유 라이브러리/폰트 설정을 사용했다. 호스트 패키지를 설치하거나 서비스를 재시작하지 않았다.
+로컬 기록 wrapper의 첫 시도는 명령 시작 전 파일 handle에 chmod를 호출해 실패했다. 경로 객체의 chmod로 수정한 후 원래 명령을 실행했다.
+이 wrapper 실패를 제품/브라우저 테스트 실행이나 성공으로 세지 않는다. 실제 서버·프론트·브라우저 명령은 위 결과대로 완료됐다.
+기존 Gradle10 예정 제거·색상환경 경고는 남아 있으며 경고가 없었다고 기록하지 않는다.
+
+완료 확인 UTC: 2026-12-18T02:32:29.861259+00:00.
+최종 문서 커밋의 원격 CI는 같은 SHA의 PR17 Checks/이슈16에 기록한다. 로컬 성공을 원격 성공으로 대신하지 않는다.
+제품 내용 추가가 없는 동기화이므로 새 독립 리뷰를 파견했다고 기록하지 않는다. 양쪽 merge diff 대조와 기존 전체 검증을 실행했다.
+인증/공개 룸 브라우저 성공은 예약 생성·가용성 API·예약/제한 경합·예약 화면·전체 A07/A11 수용 완료를 뜻하지 않는다.
+상대의 실제 승인과 병합은 별도 대기다. 기존 서버/DB·미리보기/계정·원본 작업폴더의 미커밋 파일은 보존했다.
