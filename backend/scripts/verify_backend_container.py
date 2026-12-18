@@ -14,6 +14,8 @@ import uuid
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from compose_cleanup import cleanup_compose_test
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -214,9 +216,7 @@ def main():
             finally:
                 # 이 호출의 UUID 프로젝트만 정리한다. 기존 studyroom 프로젝트/볼륨은 보존한다.
                 assert project == "studyroom-app-check-" + nonce
-                compose("--profile", "app", "down", "--volumes", "--remove-orphans")
-                if built:
-                    run(["docker", "image", "rm", image])
+                cleanup_compose_test(command, project, image if built else None, env=env)
     print("8개 실제 컨테이너 검사 통과·임시 프로젝트/볼륨/이미지 정리 완료", flush=True)
 
 
