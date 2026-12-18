@@ -7,9 +7,11 @@ if (!baseURL || new URL(baseURL).hostname !== '127.0.0.1') {
 export default defineConfig({
   testDir: './e2e', fullyParallel: false, workers: 1, retries: 0, timeout: 30_000,
   outputDir: 'test-results', reporter: [['list']],
-  use: { baseURL, trace: 'off', screenshot: 'only-on-failure' },
+  use: { baseURL, trace: 'off', screenshot: 'only-on-failure',
+    launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+      ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {} },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', testMatch: ['auth.spec.ts', 'rooms.spec.ts'], use: { ...devices['Pixel 7'] } },
+    { name: 'mobile', testMatch: ['auth.spec.ts', 'rooms.spec.ts', 'z-admin-rooms.spec.ts'], use: { ...devices['Pixel 7'] } },
   ],
 })
