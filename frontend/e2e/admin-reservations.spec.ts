@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Response } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { signup, login, adminCommand } from './auth-flows.js'
 
@@ -17,15 +17,31 @@ test('운영자 검색·정렬·페이지·비활성룸·권한 회수는 실제
   await page.getByLabel('시작일').fill(process.env.E2E_AVAILABLE_DATE!)
   await page.getByLabel('종료일').fill(process.env.E2E_AVAILABLE_DATE!)
   await page.getByLabel('룸 번호',{exact:true}).fill('9007199254740997')
+  const matchesSearch=async(pageNumber:number)=>{
+    const expected={
+      startDate:await page.getByLabel('시작일').inputValue(),
+      endDate:await page.getByLabel('종료일').inputValue(),
+      roomId:await page.getByLabel('룸 번호',{exact:true}).inputValue(),
+      status:await page.getByRole('combobox',{name:'예약 상태',exact:true}).inputValue(),
+      sort:await page.getByRole('combobox',{name:'정렬',exact:true}).inputValue(),
+      size:await page.getByRole('combobox',{name:'페이지 크기',exact:true}).inputValue(),
+      page:String(pageNumber),
+    }
+    return (response:Response)=>{
+      const url=new URL(response.url())
+      return response.request().method()==='GET'&&url.pathname.endsWith('/api/v1/admin/reservations')&&
+        Object.entries(expected).every(([key,value])=>url.searchParams.get(key)===(value||null))
+    }
+  }
   const search=async()=>{
-    const result=page.waitForResponse(r=>r.url().includes('/api/v1/admin/reservations?')&&r.request().method()==='GET')
+    const result=page.waitForResponse(await matchesSearch(0))
     await page.getByRole('button',{name:'검색',exact:true}).click()
     const response=await result;expect(response.status()).toBe(200);return response.json()
   }
   let data=await search();expect(data.totalElements).toBe(22);expect(data.content).toHaveLength(20)
   await expect(page.getByRole('region',{name:'예약 검색 결과'})).toContainText('전체 22건')
   await expect(page.locator('.reservation-results > li')).toHaveCount(20)
-  const next=page.waitForResponse(r=>r.url().includes('/api/v1/admin/reservations?')&&new URL(r.url()).searchParams.get('page')==='1')
+  const next=page.waitForResponse(await matchesSearch(1))
   await page.getByRole('button',{name:'다음',exact:true}).click();expect((await next).status()).toBe(200)
   await expect(page.getByText('2 페이지',{exact:true})).toBeVisible();await expect(page.locator('.reservation-results > li')).toHaveCount(2)
   await page.getByRole('combobox',{name:'정렬',exact:true}).selectOption('createdAt,desc')
