@@ -101,3 +101,30 @@ Gradle10 예정 제거·NO_COLOR/폰트 환경 등의 경고를 무경고 성공
 최종실제PG/JAR/Jupyterprefix Chromium9건성공21.7초,모의API320/375/1280px6건성공2.4초를다시확인했다.
 서버Java·테스트소스는앞선142건/XML실패오류skip0검증이후변경하지않았다. 이전외부셸143과내부성공/후속exit0확인은위기록대로구분한다.
 이후제출커밋은문서만변경하며, 실제원격CI/초안/충돌해소상태는PR19·이슈18/로컬제출영수증에기록한다.
+
+## A03 병합 후 충돌 해소·최신 계산 조회 통합 — 2026-12-18 UTC
+
+기존PR19/head `697a8bd89197bde23e1b48b0a1a65b49bfa37a96`, 최신dev `8b150161baba71f557f98ef6266716d62c2a6508`, 선행PR12 `1b84c095a9838855080657ab10c0eb52ecc2f68a`.
+원격 PR19가 CONFLICTING임을 확인한 뒤 기존 격리 동기화 공간에서 표준 merge를 수행했다.
+dev8b의 tree가 이미 반영한 원본Auth886과 같고 원본886/coreceaf가 PR19의 ancestor임을 먼저 입증했다.
+7개 충돌 incoming을 원본Auth 파일과 각각 대조한 뒤 현재 가용성/인증/룸/검사를 보존했고, merge 전후 전체 파일 tree가 동일했다(이력 반영 `3fd02fa`).
+최신PR12 통합에서는 협업 문서의 PR19/PR12 기록 두 부분을 모두 유지했다(제품기준 `9027b0e8b230e7cb820c6ad3454bda995c9bd467`).
+가용성·인증·룸 코드와 테스트/CI/의존성·lock/Flyway를 포함한 모든 비문서 파일은 기존697과 같다. 새 기능이나 A07생성/A09는 가져오지 않았다.
+
+| 검증 | 명령/범위 | 실제 결과 |
+|---|---|---|
+| 서버 전체·JAR | `./backend/gradlew -p backend clean test bootJar --max-workers=2 --no-daemon --console plain` | PASS142건·실패오류skip0·52초·exit0 |
+| 프론트 | `npm ci --no-fund`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` | PASS Node4+Vitest29·타입/린트/빌드,각exit0 |
+| 실제 인증/룸/가용성 | `python3 backend/scripts/verify_auth_e2e.py` | PASS9개·21.4초·실제PG/JAR/Jupyter경로Vite/Chromium |
+| 모의 룸 반응형 | `npm run test:browser -- --workers=1` | PASS6개·2.3초 |
+| 기존 Compose | `python3 backend/scripts/verify_compose.py` | PASS3개·정상/오류행값차단/잘못된암호구분 |
+| 문서/명세·PR정책 | `python3 scripts/validate_docs.py`, `python3 -m unittest discover -s scripts/tests -v` | PASS20operation/23schema/16계약 및 규칙7개 |
+| 기존 미리보기 보존 | 실행 전후metadata동일/UI/health | 양쪽200·기존프로세스/데모계정변경없음 |
+
+환경: Linux ARM64/Java21.0.13.1+2/Gradle9.9.3/Node24.22.2/npm11.19.1/고정PG17.12/Playwright1.65.2.
+서버는 개인 Docker 연결·ActiveProcessorCount2/Gradle worker2, 브라우저는 기존 개인 공유 라이브러리/폰트 캐시를 사용했다.
+호스트 설치/서비스 변경·기존미리보기 재시작·기존개발/운영DB 변경은 수행하지 않았다. 기존 Gradle10 예정 제거·JVM CDS·색상환경 경고는 남아 있다.
+이번 로컬 서버/프론트/실제브라우저/Compose 명령은 위 결과로 exit0이며, Git 충돌을 제품 테스트 실패로 계수하지 않는다.
+확인 UTC 2026-12-18T02:50:31.908248+00:00. 최종 문서 커밋과 같은 SHA의 원격CI는 PR19 Checks/이슈18에 별도로 기록한다.
+새 독립 리뷰를 파견했다고 기록하지 않으며, 원본 비교·파일tree 증명·기존 전체 회귀를 수행했다.
+PR은 DRAFT로 유지하고 상대승인/선행PR12 실제 병합 후 회귀를 별도로 남긴다. 이 결과는 예약 생성/취소/제한 쓰기·전체A11/A12 완료나 운영 배포를 뜻하지 않는다.
