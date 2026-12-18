@@ -1,6 +1,6 @@
 # A07-3 예약 생성 검증 기록
 
-작성·실행 송원진. 기준 origin/dev243af0b, 브랜치 wonjin/feature-a07-reservation-create.
+작성·실행 송원진. 아래 초기 기록은 당시 상태이며 최신 통합 결과는 마지막 절을 따른다. 최초 기준 origin/dev243af0b, 브랜치 wonjin/feature-a07-reservation-create.
 선행 PR #10/#12/#17/#19는 개인 브랜치에 원본 커밋/작성자 보존 merge했으며 상대 승인·dev 병합 완료로 표시하지 않는다.
 API 제품9909a5a, 실제 DB 경합/오류 보완2052963, 첫 화면 제품469ae7000d50892dae38073a5a7d0ca77ecea21b.
 독립 검토에서 발견한 화면2건을 보완한 최종 제품 SHA는 `53f70c2c01a77dcb75c1f30f444501883ac27631`다. 이후 제출 기록 커밋은 문서만 변경한다.
@@ -70,3 +70,55 @@ A08 실제 조회/취소·A06/A10 실제 운영 API와의 전체 제품 경합, 
 별도 미리보기는 기존 서버와 분리한 가상 DB/포트에서 실행했다. 초기 보조 스크립트는 전체 페이지 캡처 직후 클릭에서
 submit 이벤트가 발생하지 않아 실패했으며 성공으로 세지 않았다. 캡처를 완료 결과 이후로 분리한 진단 흐름은 실제
 submit→POST201→DB저장·375px/1280px 결과·JS오류0을 확인했다. 실제 E2E11건은 캡처 보조 흐름과 별도로 모두 통과했다.
+
+## 최신 선행 통합 회귀 — 2026-12-18 UTC
+
+송원진 실행. 기존 예약 미리보기 worktree/head49eb065에서 JVM/Vite가 실행 중이어서 별도 동기화 공간을 사용했다.
+관리형 worktree 생성은 task cwd가 Git 저장소가 아니어서 실패했다. 생성경로가 반환되지 않은 것을 확인한 뒤 기존 cache 경로 선호에 따라 수동 worktree로 격리했다.
+기준선: 기존49eb065의 실제PG 예약API45건 성공(실패/오류/skip0·32.72초/exit0), 새 npm ci와 Node4+Vitest43 성공.
+
+통합 기준은 dev `c218ec97bd9d17610fe3bf64d0fa4a6bfff2ba94`, PR17 `b3c8195fec71cd548eb8fa29293c43e01067e29d`, PR19 `00acc193304a5661f9021ecd8683d1ef8a564c5b`이다.
+검증 제품 SHA: `0a806e81a789fb08b0d97b29dfca906551ae4774`.
+dev 충돌8개는 이미 반영한 인증 원본886/ancestor/incoming5개를 대조해 기존 예약·가용성 변경을 보존했다. PR17은 문서3개만 통합했다.
+PR19 충돌6개에서도 예약 폼·확정결과 보존과 모바일booking·E2E11개 실행기를 유지했다. 협업 문서는 양쪽 이력을 모두 보존했다.
+서버 실행코드·직접 의존성·서버lock·Flyway는 기존PR21과 같다. 비문서 변경은 로그인 중앙정렬1행·기존운영경로401단언1개·frontend lock이다.
+간접 tinyexec1.4.0→1.5.1, tldts/tldts-core7.6.4→7.6.6은 PR19의 원래 잠금 파일과 맞춘 것이다. 전체파일·package버전맵 일치와 npm 오프라인 잠금파일 검증 후 새 npm ci를 수행했다.
+
+### 로컬 서버 검사: 실패와 분리 재검증
+
+| 시도 | 명령/조건 | 실제 결과 |
+|---|---|---|
+| 첫 전체 실행 | `./backend/gradlew -p backend clean test bootJar --max-workers=2 --no-daemon --console plain` | FAIL·260.95초/exit1. DB 연결리셋과 native thread EAGAIN 반복 후 자기 테스트JVM만 종료. 전체완료/성공으로 세지 않음 |
+| 원인 조사 | 임시PG 준비·별도JDBC SELECT·자원 상태 | 임시PG는 준비상태/OOMfalse였으나 별도JDBC도 Connection reset. native thread·셸fork EAGAIN 확인. 정확한 호스트 상위 자원한도 원인은 미확정 |
+| 컨텍스트 한도 적용 전체 실행 | 같은 명령, 로컬 JAVA_TOOL_OPTIONS에 `-Dspring.test.context.cache.maxSize=1` 추가 | FAIL·67.77초/exit1. XML226 중225성공/초기화실패1/오류skip0. JpaMappingTest PG가 RootlessKit127.0.0.1:32770 bind중복으로 기동실패 |
+| JPA만 새 임시DB 재검증 | `./backend/gradlew -p backend test --tests '*JpaMappingTest' bootJar --max-workers=2 --no-daemon --console plain`, 같은 로컬캐시한도 | PASS2·실패/오류/skip0·9.09초/exit0 |
+
+두 번째 실행의 정상225건에는 실제 세션·권한, 예약HTTP 동시2/10건, 동일회원 다른룸, 배타제약, 잠금timeout, rollback·commit실패를 검증하는 예약API45건이 포함된다.
+JPA2건을 합치면 기능 검사227건을 분리 실행으로 확인했지만 **로컬 전체 단일 명령이 성공한 것으로 기록하지 않는다.** 두 실패의 raw로그/XML·진단과 후속 결과를 구분해 보관했다.
+제품 코드나 CI 검사를 완화하지 않았고 캐시한도는 로컬테스트에만 적용한다. 일반 설정의 전체검사는 같은최종head의 원격CI에서 실제확인 후 이슈20에 기록한다.
+
+### 프론트·실제 예약 브라우저·문서
+
+| 검증 | 명령/범위 | 실제 결과 |
+|---|---|---|
+| 프론트 독립설치·테스트 | `npm ci --no-fund`, `npm test` | PASS Node4+Vitest43·각exit0 |
+| 타입·린트·빌드 | `npm run typecheck`, `npm run lint`, `npm run build` | 각각 PASS·exit0 |
+| 실제 인증/룸/가용성/예약 | `python3 backend/scripts/verify_auth_e2e.py` | PASS11·24.5초·실제PG/JAR/Jupyter경로Vite/Chromium, 최종ACTIVE2/회원2/중복추가저장0 |
+| 모의 반응형 | `npm run test:browser -- --workers=1` | PASS6·2.4초·실제검사후순차실행 |
+| Compose | `python3 backend/scripts/verify_compose.py` | PASS3·정상/행값차단/잘못된암호구분 |
+| 문서/명세·PR규칙 | `python3 scripts/validate_docs.py`, `python3 -m unittest discover -s scripts/tests -v` | PASS20동작/23스키마/16계약·규칙7 |
+
+환경: LinuxARM64/Java21.0.13.1+2/Gradle9.9.3/Node24.22.2/npm11.19.1/고정PG17.12/Playwright1.65.2.
+개인 Docker 소켓·CPU2/worker2와 기존 브라우저 라이브러리/폰트 캐시를 사용했다. Gradle10예정제거·JVM CDS·색상환경 경고를 무경고성공으로 숨기지 않는다.
+실제 명령별 시작/종료·제품SHA·exit code·환경차이는 로컬 검증 영수증에 남겼다. 새 독립리뷰를 파견했다고 기록하지 않으며 기존 확정결과 회귀3개를 포함한 프론트suite를 다시 실행했다.
+
+### 기존 미리보기 보존과 복구
+
+원래 예약 미리보기 worktree/head49eb065는 clean으로 보존했고 예약 미리보기 metadata도 변경하지 않았다.
+검증 뒤 기존 admin 미리보기는 HTML200/API health503이었다. DB 컨테이너가 2026-12-18 05:49:14 UTC에 exit255/OOMfalse로 중지된 상태를 확인했다. 중지의 근본 원인은 확정하지 않았다.
+동일 컨테이너·기존 볼륨만 다시 기동하고 재할당된 DB 포트에 맞춰 기존 admin 백엔드를 동일 JAR/설정으로 재기동했다. UI URL·프론트 프로세스는 유지했다.
+재기동 전후 회원3개의 전체행 해시가 같고 비밀번호·역할을 변경하거나 seed/복원하지 않았다. 복구 후 UI/health 모두200이다.
+원본 미추적8개·다른worktree·개발/운영DB·호스트서비스를 변경하지 않았다. admin 백엔드 재기동으로 기존 브라우저 세션은 다시 로그인해야 할 수 있다.
+
+PR10/12 실제승인·병합은 확인됐지만 PR17/19는 승인·병합대기이므로 PR21 DRAFT를 유지한다.
+A06/A08/A10 실제API와의 제품경합·전체A07/A11·학교SSO/Windows/운영HTTPS는 별도다. 자기승인·PR병합·배포는 수행하지 않았다.
