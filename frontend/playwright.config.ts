@@ -10,6 +10,6 @@ export default defineConfig({
   use: { baseURL, trace: 'off', screenshot: 'only-on-failure' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', testMatch: ['auth.spec.ts', 'rooms.spec.ts'], use: { ...devices['Pixel 7'] } },
+    { name: 'mobile', testMatch: ['auth.spec.ts', 'rooms.spec.ts', 'availability.spec.ts', 'booking.spec.ts'], use: { ...devices['Pixel 7'] } },
   ],
 })

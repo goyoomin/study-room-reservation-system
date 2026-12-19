@@ -8,6 +8,8 @@ import subprocess
 import time
 import urllib.request
 import uuid
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[2]
 IMAGE = 'postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9'
@@ -82,12 +84,29 @@ def main():
             return proc
         backend = start(['java', '-jar', str(jar)], ROOT, 'backend')
         wait_http(f'http://127.0.0.1:{server_port}/api/v1/ops/health', backend)
-        run(['docker', 'exec', '-i', name, 'psql', '-v', 'ON_ERROR_STOP=1',
-             '-U', env['POSTGRES_USER'], '-d', env['POSTGRES_DB']], env=env, input="""
-            INSERT INTO rooms(id, name, location, capacity, description, status)
-            OVERRIDING SYSTEM VALUE VALUES
-            (9007199254740993, '통합 검증 스터디룸', '가상 시설 2층', 4, '인증과 공개 룸 조회 연결 검증', 'ACTIVE');
-            """)
+        tomorrow = datetime.now(ZoneInfo('Asia/Seoul')).date() + timedelta(days=1)
+        blocked = tomorrow + timedelta(days=1)
+        after_blocked = blocked + timedelta(days=1)
+        env['E2E_AVAILABLE_DATE'] = str(tomorrow)
+        env['E2E_BLOCKED_DATE'] = str(blocked)
+        env['E2E_BOOKING_DATE_DESKTOP'] = str(tomorrow + timedelta(days=3))
+        env['E2E_BOOKING_DATE_MOBILE'] = str(tomorrow + timedelta(days=4))
+        # 이 실행기가 만든 임시 DB에만 가상 점유·긴 텍스트 회귀 데이터를 넣는다.
+        seed = f"""
+            INSERT INTO members(email,password_hash,name,role) VALUES ('occupancy@example.test','fake-hash','가상 점유자','USER');
+            INSERT INTO rooms(id,name,location,capacity,description,status) OVERRIDING SYSTEM VALUE VALUES
+              (9007199254740993,'가상 스터디룸 A','2층 조용한 구역',6,'함께 공부할 수 있는 가상 공간입니다.','ACTIVE'),
+              (9007199254740994,repeat('W',50),repeat('L',100),4,repeat('D',1000),'ACTIVE'),
+              (9007199254740995,'통합 검증 스터디룸','가상 시설 2층',4,'인증과 공개 룸 조회 연결 검증','ACTIVE'),
+              (9007199254740996,'예약 검증 전용룸','가상 시설 3층',4,'실제 예약 생성 검증','ACTIVE');
+            INSERT INTO reservations(member_id,room_id,start_at,end_at,attendee_count,status)
+              VALUES (1,9007199254740993,'{tomorrow}T10:00:00+09:00','{tomorrow}T11:00:00+09:00',2,'ACTIVE');
+            INSERT INTO closures(room_id,created_by,start_at,end_at,reason,status) VALUES
+              (9007199254740993,1,'{tomorrow}T12:00:00+09:00','{tomorrow}T13:00:00+09:00','가상 점검','ACTIVE'),
+              (9007199254740993,1,'{blocked}T00:00:00+09:00','{after_blocked}T00:00:00+09:00','가상 종일 점검','ACTIVE');
+        """
+        run(['docker', 'exec', '-i', name, 'psql', '-v', 'ON_ERROR_STOP=1', '-U', env['POSTGRES_USER'],
+             '-d', env['POSTGRES_DB']], env=env, input=seed)
         frontend = start(['npm', 'exec', '--', 'vite', '--port', str(vite_port), '--strictPort'], ROOT / 'frontend', 'frontend')
         wait_http(env['E2E_BASE_URL'], frontend)
         print('격리된 PostgreSQL·실행 JAR·Jupyter 경로 Vite 준비 완료', flush=True)
@@ -95,6 +114,11 @@ def main():
         processes.append(tests)
         if tests.wait(timeout=180) != 0:
             raise RuntimeError('브라우저 검증 실패')
+        final = run(['docker', 'exec', name, 'psql', '-At', '-v', 'ON_ERROR_STOP=1', '-U', env['POSTGRES_USER'],
+                     '-d', env['POSTGRES_DB'], '-c', "SELECT count(*),count(DISTINCT member_id) FROM reservations WHERE room_id=9007199254740996 AND status='ACTIVE'"], env=env)
+        if final != '2|2':
+            raise RuntimeError('예약 E2E의 최종 DB 행 수가 기대와 다릅니다.')
+        print('실제 예약 최종 DB: ACTIVE 2건·서로 다른 회원 2명, 중복 신청 추가 저장 없음', flush=True)
     finally:
         for process in reversed(processes):
             if process.poll() is not None:

@@ -134,6 +134,7 @@ class RoomQueryIntegrationTest {
                 .POST(HttpRequest.BodyPublishers.noBody()).build();
         assertThat(http.send(request, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(403);
         assertThat(get("/api/v1/admin/rooms").statusCode()).isEqualTo(401);
+        assertThat(get("/api/v1/admin/reservations").statusCode()).isEqualTo(401);
     }
 
     @Test @Order(Integer.MAX_VALUE) void databaseOutageUsesSafeTemporaryError() throws Exception {
