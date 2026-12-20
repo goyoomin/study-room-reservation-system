@@ -1,0 +1,42 @@
+import { expect, test } from '@playwright/test'
+
+test('공개 룸 조회에서 가용 시간·선택·다른 날짜·빈 결과까지 확인한다', async ({ page }) => {
+  const date = process.env.E2E_AVAILABLE_DATE!
+  const blocked = process.env.E2E_BLOCKED_DATE!
+  if (!date || !blocked) throw new Error('격리된 실행기의 가용성 날짜 fixture가 필요합니다.')
+  await page.goto('./')
+  await page.getByRole('link', { name: /가상 스터디룸 A/ }).click()
+  await expect(page.getByRole('heading', { name: '가상 스터디룸 A' })).toBeVisible()
+  const response = page.waitForResponse(value => value.url().includes(`/availability?date=${date}`) && value.status() === 200)
+  await page.getByLabel('이용 날짜').fill(date)
+  const payload = await (await response).json()
+  expect(payload.roomId).toBe('9007199254740993')
+  expect(payload.slots).toHaveLength(22)
+  expect(JSON.stringify(payload)).not.toMatch(/memberId|memberName|occupancy@example|password|가상 점유자/)
+  const first = page.getByRole('button', { name: '09:00 ~ 09:30 이용 가능' })
+  await expect(first).toBeVisible()
+  await page.getByRole('button', { name: '새로 조회' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(first).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('선택한 시간: 09:00 ~ 09:30')).toBeVisible()
+  await page.getByLabel('이용 날짜').fill(blocked)
+  await expect(page.getByText(/선택할 수 있는 시간이 없습니다/)).toBeVisible()
+  await expect(page.getByText(/선택한 시간:/)).toHaveCount(0)
+  await page.getByRole('button', { name: '이전 날' }).click()
+  await expect(first).toBeVisible()
+  await expect(first).toHaveAttribute('aria-pressed', 'false')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('허용 최대 길이의 룸 이름·위치·설명이 작은 화면을 넘지 않는다', async ({ page }, testInfo) => {
+  if (testInfo.project.name === 'mobile') await page.setViewportSize({ width: 320, height: 812 })
+  await page.goto('./')
+  const room = page.getByRole('link', { name: new RegExp('W{50}') })
+  await expect(room).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await room.click()
+  await expect(page.getByRole('heading', { name: 'W'.repeat(50) })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
