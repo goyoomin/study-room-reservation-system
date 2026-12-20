@@ -36,3 +36,11 @@
 - 송원진의 리뷰에 따라 ADMIN·CSRF가 유효한 상태에서 `text/plain`과 `application/octet-stream`의 JSON 모양 본문이 잘못 처리되는 문제를 HTTP 테스트로 재현했다. 수정 전 415 기대 검사는 실패했다.
 - POST, 부분 수정, 상태 변경 세 경로에 `application/json` 입력 제한을 명시했다. 수정 후 각 경로에 대해 두 미디어 유형을 거절하는 총 6개 요청이 415이며 기존 룸·감사 기록이 변하지 않는 것을 실제 PostgreSQL에서 확인했다. 기존 JSON 및 숫자 정밀도 HTTP 테스트도 함께 통과했다.
 - 실행: `./backend/gradlew -p backend test --tests 'com.studyroom.room.admin.RoomAdminApiTest' --no-daemon --console plain --max-workers=2`; Linux ARM64/Java21, 기준 `f626519` 위 수정 작업 트리. 전체 회귀 및 최신 dev 통합은 별도 실행한다.
+
+## A05 화면 병합 후 A06 통합 (2026-12-20 UTC)
+
+- dev `effc8ce00c88560a1ae53ed020c56aea29d5346d`를 개인 브랜치에 통합하면서 공동 문서·라우터·모바일 브라우저 설정 충돌을 해결했다. A05 가용성과 A06 운영자 경로·세션·양쪽 실제 브라우저 검사를 모두 보존했다.
+- 03:20~03:23 UTC, Linux ARM64 / Java21 / Node24. `clean test bootJar --no-daemon --console plain --max-workers=2`: 실제 PostgreSQL 포함 212건, 실패·오류·건너뜀 0. 지원하지 않는 두 Content-Type과 쓰기 세 경로의 415 및 룸·감사 불변을 포함한다.
+- `npm test`: Node4·Vitest45, 타입·린트·빌드 통과. 로컬에서는 병합 후 동일 잠금 파일을 가진 기존 의존성 링크를 사용했다. 독립 `npm ci`는 새 head CI에서 별도 확인한다.
+- `verify_auth_e2e.py`: 격리된 실제 PostgreSQL/JAR/Jupyter 경로의 데스크톱·모바일 Chromium 11건 통과. 같은 세션에서 관리자 등록 → 공개 상세·가용성 조회 → 비활성화 후 공개 목록 제외 → 재활성화 후 목록 복구를 포함한다. 모의 API 반응형 9건은 별도 순차 실행해 통과했다.
+- OpenAPI/문서 검사와 PR 경로 규칙 7건 성공. A07 실제 예약 생성과 룸 상태/정원 변경의 HTTP 경합은 여전히 미검증이다.
