@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -42,18 +43,18 @@ class RoomAdminController {
         return new Page(result.content().stream().map(Room::from).toList(), result.page(), result.size(), result.totalElements());
     }
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<Room> create(Authentication authentication, @RequestBody String request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(Room.from(service.create(actor(authentication), parse(request))));
     }
 
-    @PatchMapping("/{roomId}")
+    @PatchMapping(value = "/{roomId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     Room patch(Authentication authentication, @PathVariable String roomId, @RequestBody String request) {
         long actorId = actor(authentication);
         return Room.from(service.patch(actorId, positiveId(roomId), parse(request)));
     }
 
-    @PatchMapping("/{roomId}/status")
+    @PatchMapping(value = "/{roomId}/status", consumes = MediaType.APPLICATION_JSON_VALUE)
     Room status(Authentication authentication, @PathVariable String roomId, @RequestBody String request) {
         long actorId = actor(authentication);
         return Room.from(service.changeStatus(actorId, positiveId(roomId), parse(request)));

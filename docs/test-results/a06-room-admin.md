@@ -30,3 +30,9 @@
 - dev `7da841ac8f8432a4e550fb2c81180a128f77f1ec`를 개인 브랜치에 통합하고 `docs/collaboration.md` 충돌에서 A06·A07 양쪽 기록을 보존했다. 검증 제품 트리 `7115f37eea7375e0e293478fdf3528ea731a8dc6`.
 - 07:27~07:29 UTC Linux ARM64/Java21, 전체 `clean test bootJar --no-daemon --console plain --max-workers=2`: 실제 PostgreSQL 포함 192건, 실패·오류·건너뜀 0. 문서/API와 PR 경로 규칙 7건 통과.
 - 격리된 실제 PostgreSQL/JAR/Jupyter 경로 Chromium E2E 7건 성공. 기존 프론트 코드는 이전 검증 커밋과 동일하다. A07 실제 예약 생성과의 경합 및 A05 화면 최종 통합은 여전히 후속이다.
+
+## 리뷰 보완 — 쓰기 요청 Content-Type (2026-12-20 UTC)
+
+- 송원진의 리뷰에 따라 ADMIN·CSRF가 유효한 상태에서 `text/plain`과 `application/octet-stream`의 JSON 모양 본문이 잘못 처리되는 문제를 HTTP 테스트로 재현했다. 수정 전 415 기대 검사는 실패했다.
+- POST, 부분 수정, 상태 변경 세 경로에 `application/json` 입력 제한을 명시했다. 수정 후 각 경로에 대해 두 미디어 유형을 거절하는 총 6개 요청이 415이며 기존 룸·감사 기록이 변하지 않는 것을 실제 PostgreSQL에서 확인했다. 기존 JSON 및 숫자 정밀도 HTTP 테스트도 함께 통과했다.
+- 실행: `./backend/gradlew -p backend test --tests 'com.studyroom.room.admin.RoomAdminApiTest' --no-daemon --console plain --max-workers=2`; Linux ARM64/Java21, 기준 `f626519` 위 수정 작업 트리. 전체 회귀 및 최신 dev 통합은 별도 실행한다.
