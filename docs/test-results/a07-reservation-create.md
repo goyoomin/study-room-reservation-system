@@ -160,3 +160,41 @@ PR17의 실제 승인·병합은 완료돼 이전 날짜의 대기 기록은 해
 PR19의 상대 승인·실제 dev 병합은 남아 PR21은 초안으로 유지한다.
 A06/A08/A10 실제 API와의 제품 경합·전체 A11/A12 수용·운영 배포는 이번 동기화 범위가 아니다.
 기존 미리보기의 소스·프로세스·계정·다른 worktree와 루트 미커밋을 보존하며 새 독립 검토를 수행했다고 기록하지 않는다.
+
+
+## 2026-12-21 PR19 실제 병합 후 최신 dev 재검증
+
+실행자 송원진. 실행 구간 2026-12-21T15:03:01.385013+00:00 ~ 2026-12-21T15:05:17.252428+00:00.
+제품 검증 SHA는25c5e2069b60c76a0c1cdf2c23ebb27f4b1cf41a이며, 최신 dev effc8ce00c88560a1ae53ed020c56aea29d5346d를 부모로 포함하는 원본 merge다.
+기존 PR21/head15ec2c0과 병합 직후 전체 tree가 같음을 git diff로 검증했다. 이후 변경은 현재 상태 안내·협업 이력·이 검증 문서뿐이며 실행 코드·테스트·CI·의존성/lock·Flyway는 불변이다.
+
+### 충돌 해결 근거
+
+PR19 원본29d0915가 기존 PR21의 ancestor이고 squash 병합된 dev effc8ce와 전체 tree가 동일함을 확인했다.
+충돌5개 파일 중 실행기/Playwright 설정/가용성 패널/룸 상세는 incoming blob이 이미 반영한 원본과 같아 기존 예약 폼·확정 결과·모바일 booking·최종 DB 단언을 유지했다.
+협업 문서의 incoming 모든 절이 기존 본문과 동일하게 포함됨을 대조했다. 양쪽 고유 기록과 이전 날짜의 실제 결과는 삭제하지 않는다.
+
+### 실제 명령과 결과
+
+| 검증 | 명령 | 실제 결과 |
+|---|---|---|
+| 실제 PostgreSQL 전체 서버 | `./backend/gradlew -p backend clean test bootJar --max-workers=2 --no-daemon --console plain` | PASS227·실패/오류/skip0·70.95초·exit0 |
+| 독립 프론트 의존성 설치 | `npm ci --no-fund` (frontend/) | PASS·exit0 |
+| 프론트 테스트 | `npm test` (frontend/) | PASS Node4+Vitest43·exit0 |
+| 타입·린트·빌드 | `npm run typecheck`, `npm run lint`, `npm run build` (frontend/) | 각각 PASS·exit0 |
+| 실제 PG/JAR/Jupyter 경로 예약 화면 | `python3 backend/scripts/verify_auth_e2e.py` | PASS11·24.4초·전체명령30.70초·exit0 |
+| 모의 API 반응형 회귀 | `npm run test:browser -- --workers=1` (frontend/) | PASS6·명령2.72초·exit0 |
+| 격리 Compose 자격증명 | `python3 backend/scripts/verify_compose.py` | PASS3·13.43초·exit0 |
+| 명세·문서 | `python3 scripts/validate_docs.py` | PASS20동작/23스키마/16계약 |
+| PR 경로 규칙 | `python3 -m unittest discover -s scripts/tests -v` | PASS7·exit0 |
+
+서버 XML의 tests/failures/errors/skipped를 실제 집계했다. Playwright는 데스크톱·모바일에서 로그인·가용성·예약 성공/중복 거절을 검증했고, 실제 최종 DB는 전용 룸의 ACTIVE2건/서로 다른 회원2명으로 일치했다. 모의 화면 검사는 실제 API 검사를 대체하지 않는다.
+환경은 Linux ARM64/Java21.0.13.1+2/Gradle9.9.3/Node24.22.2/npm11.19.1/고정PG17.12/Playwright1.65.2/Chromium159다. 개인 Rootless Docker29.6.2와 기존 브라우저 라이브러리/폰트 캐시를 사용했다.
+로컬 서버 전체검사에는 자원 제한을 위한 `JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Dspring.test.context.cache.maxSize=1'`을 적용했다. 코드·CI의 검사 강도는 완화하지 않았으며 일반 설정의 서버 전체 실행은 같은 최종 head의 원격 CI에서 별도로 확인한다.
+Gradle10 예정 제거·JVM CDS·색상 환경 경고는 로그에 보존한다. 이번 로컬 검증 명령은 모두 첫 실행에서 exit0이었다. 이전 날짜의 실패와 재실행 이력은 당시 기록으로 그대로 남긴다.
+
+### 범위와 남은 확인
+
+PR10/12/17/19는 실제 dev 병합 완료다. PR21은 상대 검토·승인과 A06 실제 상태/정원 변경 HTTP 경합 등 후속 통합 확인을 위해 초안으로 유지한다.
+A06/A08/A10 실제 API 경합·전체 A11/A12 수용·운영 배포는 이번 동기화에서 실행하지 않았다. 기존 미리보기 소스·계정·다른 작업폴더·루트 미커밋은 보존한다.
+최종 문서 커밋에서 명세/문서 검사를 다시 실행하고, 개인 출발 브랜치에 일반 push한 뒤 동일 head CI5와 실제 단계/로그 결과를 PR21 및 이슈20에 기록한다. 새 독립 리뷰·자기 승인·PR병합·운영 배포를 수행했다고 기록하지 않는다.
