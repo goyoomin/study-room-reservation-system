@@ -18,3 +18,11 @@
 - `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain --max-workers=2`: 실제 PostgreSQL 포함 193건 성공, 실패·오류·건너뜀0. 새 HTTP 테스트 7건과 기존 시간 판단 4건을 포함한다.
 - 최초 대상 테스트는 테스트 코드의 AssertJ 메서드 이름 오류로 컴파일 실패했다. 수정 후 대상 테스트를 실행했고 전체 재실행에 성공했다. 문서/API 검사 및 PR 경로 규칙 7건 통과.
 - 화면·캐시 연계, 실제 PR #21 생성 HTTP와의 동시성, A10 운영 제한 API와의 경쟁 및 해당 전체 브라우저 E2E는 미구현 또는 미실행이다.
+
+## 본인 예약 화면 연결 — 2026-12-21 UTC
+
+- 기준: dev `effc8ce00c88560a1ae53ed020c56aea29d5346d`, A08 API head `f7fe491080cd7342b84d1bc1a07642ce29a61812` 위 화면 변경 작업 트리, Linux ARM64 / Node 24. 기존과 동일한 잠금 파일을 확인한 로컬 의존성을 사용했다.
+- `npm test`: 개발 서버 검사 4건, Vitest 42건 성공. 목록·상세·취소·CSRF, 세션 전환·만료, 회원 불일치 응답 차단을 포함한다. `npm run typecheck`, `npm run lint`, `npm run build` 성공.
+- `python3 backend/scripts/verify_auth_e2e.py`: 격리된 실제 PostgreSQL·백엔드·Jupyter 경로 프론트엔드와 Playwright Chromium으로 데스크톱·모바일 포함 11건 성공. 가입 후 테스트용 예약을 DB에 준비해 로그인·내 예약 상세·취소·DB 상태를 확인했다. 실제 예약 생성 API를 사용한 E2E는 아니다.
+- 최초 TypeScript 검사는 테스트에 세션 응답 필수 시각이 빠져 실패했고 테스트 데이터를 수정한 후 재검사에 통과했다. 이전 계정의 캐시가 세션 확인 전에 노출되는 회귀 테스트는 수정 전 실패를 확인하고 수정 후 통과했다.
+- A07 PR #21의 실제 예약 생성과 A08 취소의 경쟁, A10 제한 API와의 경쟁, 공통 라우터를 변경하는 A06 PR #30과의 통합 검증은 남았다.
