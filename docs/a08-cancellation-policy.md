@@ -1,6 +1,6 @@
 # A08 취소 시각 판단 준비
 
-고유민 담당 A08의 독립 시간 판단 초안이다. 예약 조회·취소 API 전체를 구현한 것은 아니다.
+고유민 담당 A08의 독립 시간 판단 책임을 설명한다. 본인 조회·취소 API의 현재 범위는 [API 안내](a08-my-reservations-api.md)를 확인한다.
 
 `CancellationPolicy`는 **인증과 소유권 확인, 룸 잠금, 예약 재조회가 끝난 이후**의 상태와 서버 시각을 입력받는다. CANCELLED 반복 요청은 시작 시각과 관계없이 `ALREADY_CANCELLED`이며 HTTP 연결 단계에서 본문 없는 204로 처리한다. ACTIVE 예약은 시작 시각이 서버 현재보다 엄격히 미래일 때만 `CANCEL`, 그 외는 `ALREADY_STARTED`로 처리하며 HTTP 연결 단계에서 409 `RESERVATION_ALREADY_STARTED`로 매핑한다.
 

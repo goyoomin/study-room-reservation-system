@@ -9,3 +9,12 @@
 - 2026-12-18 07:25 UTC, PR #17 병합 dev `7da841ac8f8432a4e550fb2c81180a128f77f1ec`를 개인 브랜치에 임시 통합한 제품 트리 `7e16e77f15a194d8c66d53d39eb2e348eabc7539`에서 전체 `clean test bootJar --no-daemon --console plain --max-workers=2`: 실제 PostgreSQL 포함 167건 성공, 실패·오류·건너뜀 0. 문서/API 검사 및 PR 경로 규칙 7건 성공. 실제 A08 API·예약 경합은 미구현이다.
 
 - 2026-12-20 03:24~03:25 UTC, A05 공개 가용성 화면 PR #19 병합 dev `effc8ce00c88560a1ae53ed020c56aea29d5346d`를 임시 통합한 제품 트리 `bee8f0ff31bdc746c4609e6e8f7e6f841a3d5444`에서 전체 `clean test bootJar --no-daemon --console plain --max-workers=2`: 실제 PostgreSQL 포함 186건 성공, 실패·오류·건너뜀 0. 문서/API 검사 및 PR 경로 규칙 7건 성공. A08 실제 조회·취소 API와 예약 생성/취소 경합은 아직 미구현이다.
+
+## 본인 예약 조회·취소 API 기반 — 2026-12-21 UTC
+
+- 기준 dev `effc8ce00c88560a1ae53ed020c56aea29d5346d` 및 개인 head `b8b545c1837cd99d9d68939575b1bb2c8713e111` 위 미커밋 제품 작업 트리, Linux ARM64 / Java21. 새 Entity·스키마는 추가하지 않았다.
+- 실제 PostgreSQL·HTTP·세션으로 비로그인 차단, 본인 목록·상세·정렬·필터·빈 페이지, 비활성 룸·큰 ID, 타인과 없는 예약 동일404, ADMIN의 타인 조회·취소 거절, CSRF 없는 취소 거절, 시작 후409, 반복 취소204와 DB 취소 기록을 확인했다.
+- 별도 PostgreSQL 연결이 룸 행을 잠그고 HTTP 취소 트랜잭션의 Lock 대기를 확인한 뒤 시작 시각을 과거로 변경·커밋했다. 취소 요청은 잠금 획득 후 최신 상태/시각을 재검증해409이며 DB는 ACTIVE를 유지했다. 별도 잠금 시간초과는503·데이터 불변으로 확인했다. 이는 실제 A07 예약 생성 API와의 경합을 대신하지 않는다.
+- `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain --max-workers=2`: 실제 PostgreSQL 포함 193건 성공, 실패·오류·건너뜀0. 새 HTTP 테스트 7건과 기존 시간 판단 4건을 포함한다.
+- 최초 대상 테스트는 테스트 코드의 AssertJ 메서드 이름 오류로 컴파일 실패했다. 수정 후 대상 테스트를 실행했고 전체 재실행에 성공했다. 문서/API 검사 및 PR 경로 규칙 7건 통과.
+- 화면·캐시 연계, 실제 PR #21 생성 HTTP와의 동시성, A10 운영 제한 API와의 경쟁 및 해당 전체 브라우저 E2E는 미구현 또는 미실행이다.
