@@ -1,14 +1,56 @@
-.availability-panel { margin-top: 2.5rem; padding-top: 1.75rem; border-top: 1px solid #d7e0da; min-width: 0; }
+.availability-panel { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; min-width: 0; }
+.availability-main { min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.availability-card { padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: white; min-width: 0; }
 .availability-panel p { overflow-wrap: anywhere; }
-.availability-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin: 1.25rem 0; }
-.availability-toolbar input { font: inherit; min-height: 44px; max-width: 100%; border: 1px solid #a9bbb0; border-radius: .5rem; padding: .5rem; background: white; color: #1d2925; }
-.availability-panel button { min-height: 44px; }
-.availability-toolbar input:focus-visible { outline: 3px solid #205b40; outline-offset: 3px; }
-.availability-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .65rem; list-style: none; padding: 0; }
+.availability-card > h2 { font-size: 18px; margin: 0 0 4px; }
+.availability-card > p { font-size: 13px; margin-bottom: 20px; }
+.date-selection { margin-top: 12px; }
+.date-selection-heading { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.date-selection-heading > span { color: var(--muted); font-size: 12px; }
+.date-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; padding: 3px; }
+.date-strip button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 48px; padding: 5px 8px; }
+.date-strip button > span { font-size: 11px; color: var(--muted); }
+.date-strip button > strong { font-size: 13px; font-weight: 600; }
+.date-strip button[aria-pressed=true], .date-strip button[aria-pressed=true]:hover:not(:disabled) { background: var(--primary); color: white; border-color: var(--primary); }
+.date-strip button[aria-pressed=true] > span { color: #fff; }
+.date-card .availability-toolbar { margin-bottom: 0; }
+.availability-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 12px 0 20px; }
+.availability-toolbar label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.availability-toolbar input { font: inherit; min-height: 40px; max-width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: white; color: var(--body); }
+.availability-toolbar button { min-height: 40px; padding: 6px 10px; font-size: 12px; }
+.availability-toolbar button:last-child { margin-left: auto; }
+.time-groups { display: flex; flex-direction: column; gap: 20px; }
+.time-group + .time-group { padding-top: 16px; border-top: 1px solid var(--border); }
+.time-group h3 { font-size: 13px; font-weight: 600; margin: 0 0 10px; }
+.time-group h3 span { font-weight: 400; color: var(--muted); font-size: 12px; }
+.availability-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
 .availability-slots li { min-width: 0; }
-.availability-slots button { width: 100%; text-align: left; }
-.availability-slots button span { display: block; font-size: .8rem; margin-top: .35rem; }
-.availability-slots button[aria-pressed="true"] { background: #205b40; border-color: #205b40; color: white; }
-.availability-notice { padding: 1rem; background: white; border: 1px solid #d7e0da; border-radius: .5rem; }
-.availability-selection { font-weight: 700; color: #205b40; }
-.availability-hint { font-size: .9rem; color: #4d5f54; }
+.availability-slots button { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; min-height: 42px; padding: 8px 10px; font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+.availability-slots button span { font-size: 10px; font-weight: 500; }
+.availability-slots button[aria-pressed=true], .availability-slots button[aria-pressed=true]:hover:not(:disabled) { background: var(--primary); border-color: var(--primary); color: white; }
+.availability-slots button.slot-past { background: #f8fafc; border-style: dashed; color: var(--muted); }
+.availability-slots button.slot-unavailable { background: #e2e8f0; border-color: #e2e8f0; color: #475569; }
+.availability-notice { padding: 16px; background: #f7f8fa; border: 1px solid var(--border); border-radius: 8px; }
+.availability-selection { margin-top: 16px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-weight: 600; color: var(--primary); background: var(--tint); }
+.availability-card > .availability-hint { margin: 16px 0 0; font-size: 12px; color: var(--muted); }
+.selection-summary { position: sticky; top: 24px; padding: 24px; background: white; border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+.selection-summary h2 { font-size: 18px; line-height: 26px; margin: 0 0 6px; }
+.selection-summary > p { font-size: 13px; margin-bottom: 20px; }
+.selection-summary dl { display: flex; flex-direction: column; gap: 16px; margin: 0; border-block: 1px solid var(--border); padding-block: 16px; }
+.selection-summary dl > div { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: baseline; gap: 12px; }
+.selection-summary dd { text-align: right; }
+.selection-summary dt { font-size: 12px; margin-bottom: 4px; }
+.selection-summary dd { font-size: 14px; font-weight: 600; }
+.selection-summary dd.summary-time { color: var(--primary); font-size: 17px; }
+.summary-policy { display: flex; align-items: center; gap: 6px; margin-top: 16px; font-size: 12px; color: var(--body); }
+.selection-summary > .summary-note { font-size: 12px; margin: 12px 0 0; color: var(--muted); }
+@media (max-width: 900px) { .availability-panel { grid-template-columns: minmax(0, 1fr); } .selection-summary { position: static; } }
+@media (max-width: 640px) { .availability-card, .selection-summary { padding: 16px; } .availability-main { gap: 16px; } .availability-panel { gap: 16px; } .availability-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); } .availability-toolbar button:last-child { margin-left: 0; } .availability-slots button { padding-inline: 8px; } }
+
+.slot-legend { display: flex; flex-wrap: wrap; gap: 12px; padding: 10px 12px; margin-bottom: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
+.slot-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.slot-legend i { width: 12px; height: 12px; border: 1px solid #cbd5e1; border-radius: 3px; background: white; }
+.slot-legend .legend-selected { background: var(--primary); border-color: var(--primary); }
+.slot-legend .legend-unavailable { background: #e2e8f0; border-color: #e2e8f0; }
+.slot-legend .legend-past { background: #f8fafc; border-style: dashed; }
+@media (max-width: 640px) { .date-strip { gap: 4px; } .date-strip button { padding: 4px 0; } .date-strip button > strong { font-size: 11px; } }
