@@ -26,3 +26,12 @@
 - `python3 backend/scripts/verify_auth_e2e.py`: 격리된 실제 PostgreSQL·백엔드·Jupyter 경로 프론트엔드와 Playwright Chromium으로 데스크톱·모바일 포함 11건 성공. 가입 후 테스트용 예약을 DB에 준비해 로그인·내 예약 상세·취소·DB 상태를 확인했다. 실제 예약 생성 API를 사용한 E2E는 아니다.
 - 최초 TypeScript 검사는 테스트에 세션 응답 필수 시각이 빠져 실패했고 테스트 데이터를 수정한 후 재검사에 통과했다. 이전 계정의 캐시가 세션 확인 전에 노출되는 회귀 테스트는 수정 전 실패를 확인하고 수정 후 통과했다.
 - A07 PR #21의 실제 예약 생성과 A08 취소의 경쟁, A10 제한 API와의 경쟁, 공통 라우터를 변경하는 A06 PR #30과의 통합 검증은 남았다.
+
+## A07·A08 임시 통합 검증 — 2026-12-21 UTC
+
+- 기준: A08 `5833156363da675bd99c014917cb5b404f44b567`, A07 `5764aba3be8ca4df2169533f19823d040d510308`. 두 PR은 모두 미병합이며, 별도 로컬 worktree에서만 임시 병합했다. 협업 이력 충돌은 양쪽 기록을 보존하고 Playwright 모바일 목록에 양쪽 테스트를 포함했다. 이 검증을 실제 dev 병합이나 승인으로 해석하지 않는다.
+- 실제 PostgreSQL의 별도 연결로 룸 행을 잠근 뒤 실제 HTTP 예약 취소와 생성이 모두 잠금을 기다리는 것을 확인했다. 취소가 먼저 처리되는 경우 생성 201·기존 예약 CANCELLED·신규 예약 ACTIVE, 생성이 먼저 처리되는 경우 생성 409·취소 204·활성 예약 0건을 확인하고 소유자 및 활성 예약 중복이 없는 DB 상태를 검사했다. `./backend/gradlew -p backend test --tests 'com.studyroom.reservation.create.ReservationCreateApiTest.cancellationAndCreationSerializeThroughTheSameRoomLock' --no-daemon --console plain --max-workers=2`: 2건 성공.
+- 같은 임시 통합 트리에서 `./backend/gradlew -p backend clean test bootJar --no-daemon --console plain --max-workers=2`: 240건 성공, 실패·오류·건너뜀 0. 종료 시 일부 테스트 커넥션 풀 종료 대기 경고가 발생했으나 명령은 성공했다. 프론트엔드 `npm test`는 개발 서버 4건과 Vitest 56건 성공, 타입 검사·린트·프로덕션 빌드 성공.
+- `python3 backend/scripts/verify_auth_e2e.py`: 격리 PostgreSQL 및 실제 서버·Jupyter 경로에서 Chromium 13건 성공. 데스크톱과 모바일에서 실제 예약 생성→중복 거절→내 예약 취소→가용 시간 복구를 확인했다. 최종 DB에서 서로 다른 회원의 취소 예약 2건과 각각의 취소자·취소 시각을 확인했다.
+- 첫 E2E 실행은 브라우저 13건이 통과했으나 기존 실행기가 활성 예약 2건을 기대해 최종 DB 검사에서 실패했다. 임시 통합 트리에서 취소된 예약 2건을 검증하도록 조정한 뒤 전체 명령을 재실행해 통과했다. 초기 실행 준비 과정에서 잘못된 작업 경로와 bootJar 누락도 수정했다.
+- 위 추가 경합·E2E 테스트 및 실행기 조정은 임시 worktree에서만 실행되었다. PR #31이나 #21에 포함되지 않으며 선행 PR 병합 후 공통 파일·테스트에 반영하고 다시 검증해야 한다. A10 제한 시간과의 실제 API 경합, A06 PR #30과의 최종 통합은 아직 검증하지 않았다.
