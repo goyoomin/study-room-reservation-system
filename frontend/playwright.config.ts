@@ -12,6 +12,6 @@ export default defineConfig({
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {} },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', testMatch: ['auth.spec.ts', 'rooms.spec.ts', 'availability.spec.ts', 'z-admin-rooms.spec.ts'], use: { ...devices['Pixel 7'] } },
+    { name: 'mobile', testMatch: ['auth.spec.ts', 'rooms.spec.ts', 'availability.spec.ts', 'z-admin-rooms.spec.ts', 'z-admin-closures.spec.ts'], use: { ...devices['Pixel 7'] } },
   ],
 })
