@@ -10,7 +10,7 @@ const rooms = [
 const bookingPolicy = { timezone: 'Asia/Seoul', businessOpen: '09:00', businessClose: '22:00', slotMinutes: 30,
   minReservationMinutes: 30, maxReservationMinutes: 180, bookingWindowDays: 14 }
 
-for (const width of [390, 1440]) {
+for (const width of [320, 390, 1440]) {
   test('Stitch 화면과 로컬 자산·날짜 선택·인증 입력을 ' + width + 'px에서 확인한다', async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 })
     await page.route('**/api/v1/auth/me', route => route.fulfill({ status: 401, json: { code: 'AUTHENTICATION_REQUIRED' } }))
@@ -63,6 +63,9 @@ for (const width of [390, 1440]) {
       return (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
     })
     expect(contrast).toBeGreaterThanOrEqual(4.5)
+    const overflowing = await page.locator('.availability-slots button').evaluateAll(nodes => nodes
+      .filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.textContent))
+    expect(overflowing, '시간과 상태가 각 슬롯 버튼의 경계 안에 들어가야 합니다.').toEqual([])
     await expect(page.getByText('선택한 시간: 10:00 ~ 10:30')).toBeVisible()
     await capture('room-detail')
     await page.goto('/login')

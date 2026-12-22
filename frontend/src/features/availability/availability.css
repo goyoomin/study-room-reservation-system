@@ -54,3 +54,4 @@
 .slot-legend .legend-unavailable { background: #e2e8f0; border-color: #e2e8f0; }
 .slot-legend .legend-past { background: #f8fafc; border-style: dashed; }
 @media (max-width: 640px) { .date-strip { gap: 4px; } .date-strip button { padding: 4px 0; } .date-strip button > strong { font-size: 11px; } }
+@media (max-width: 360px) { .availability-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
