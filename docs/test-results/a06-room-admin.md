@@ -44,3 +44,16 @@
 - `npm test`: Node4·Vitest45, 타입·린트·빌드 통과. 로컬에서는 병합 후 동일 잠금 파일을 가진 기존 의존성 링크를 사용했다. 독립 `npm ci`는 새 head CI에서 별도 확인한다.
 - `verify_auth_e2e.py`: 격리된 실제 PostgreSQL/JAR/Jupyter 경로의 데스크톱·모바일 Chromium 11건 통과. 같은 세션에서 관리자 등록 → 공개 상세·가용성 조회 → 비활성화 후 공개 목록 제외 → 재활성화 후 목록 복구를 포함한다. 모의 API 반응형 9건은 별도 순차 실행해 통과했다.
 - OpenAPI/문서 검사와 PR 경로 규칙 7건 성공. A07 실제 예약 생성과 룸 상태/정원 변경의 HTTP 경합은 여전히 미검증이다.
+
+## A06·A07 임시 통합 경합 검증 — 2026-12-22 UTC
+
+- A06 PR #30 `8e69d0a4b82e40a5dada33112c2ce1837b01ec35`와 A07 PR #21 `5764aba3be8ca4df2169533f19823d040d510308`를 별도 로컬 worktree에 임시 결합했다. 공동 협업 이력 충돌은 양쪽 기록을 보존하고 Playwright 모바일 설정에는 관리자·예약 검사를 모두 포함했다. 두 PR은 미병합 초안이며 이 작업은 승인이나 dev 병합이 아니다.
+- 실제 PostgreSQL에서 별도 연결로 룸 행을 잠근 다음, 별도 인증된 USER 예약 생성 HTTP와 ADMIN 룸 변경 HTTP가 모두 잠금 대기하는 것을 `pg_stat_activity`에서 확인했다. 요청 순서를 바꿔 다음 4가지를 검증했다. 정상 응답, 거절 응답의 409와 오류 코드, 예약·룸·감사 기록을 확인했다.
+  - 비활성화 선행: 관리 200, 예약 409 `ROOM_INACTIVE`, 예약 미생성.
+  - 예약 선행 후 비활성화: 예약 201, 관리 200, 활성 예약 보존 및 룸 INACTIVE.
+  - 정원 1명으로 축소 선행: 관리 200, 2명 예약 409 `ROOM_CAPACITY_EXCEEDED`, 예약 미생성.
+  - 2명 예약 선행: 예약 201, 정원 축소 409 `ROOM_CAPACITY_EXCEEDED`, 정원 4명 및 예약 보존, 실패한 변경의 감사 기록 없음.
+- `./backend/gradlew -p backend test --tests 'com.studyroom.reservation.create.RoomAdminBookingRaceTest' --no-daemon --console plain --max-workers=2`: 네 경합 모두 성공. 전체 `clean test bootJar`는 261건 성공·실패/오류/건너뜀 0. 테스트 종료 중 일부 커넥션 풀 종료 대기 경고가 있었으나 명령은 성공했다.
+- 프론트 `npm test`: Node 4건·Vitest 59건 성공. TypeScript·ESLint·프로덕션 빌드 성공. 로컬은 동일 잠금 파일을 확인한 기존 의존성을 재사용했다.
+- `python3 backend/scripts/verify_auth_e2e.py`: 격리 PostgreSQL·실제 서버·Jupyter 경로 Chromium 13건 성공. 데스크톱·모바일의 예약 생성과 별도 운영자 룸 등록/수정/상태 변경 흐름을 포함하며, 브라우저에서 두 기능의 동시 요청을 검증한 것은 아니다. 최종 DB는 활성 예약 2건·서로 다른 회원 2명으로 중복 저장이 없었다.
+- 실행 환경은 Linux ARM64, Java 21, Node 24, PostgreSQL Testcontainers. 경합 테스트 코드는 위 두 PR이 합쳐진 로컬 임시 검증 공간에만 있으며 현재 PR 및 CI에는 포함되지 않는다. A07 병합 후 정식 테스트로 반영하고 실제 통합 커밋에서 다시 검증해야 한다. A08/A10과의 경합은 이 결과로 대체하지 않는다.
