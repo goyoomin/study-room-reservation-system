@@ -298,7 +298,7 @@ describe('Stitch 예약 구간 선택', () => {
       serverNow: '2027-01-04T23:00:00Z', slots: slots.slice(0, 1) }
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(data)))
     await act(async () => { await client.invalidateQueries({ queryKey: ['availability', input.roomId] }) })
-    expect(screen.getByRole('alert')).toHaveTextContent('예약 가능한 시간이 변경되었습니다')
+    expect(await screen.findByRole('alert')).toHaveTextContent('예약 가능한 시간이 변경되었습니다')
     expect(screen.queryByText(/선택한 시간:/)).not.toBeInTheDocument()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ ...data, slots })))
     fireEvent.click(screen.getByRole('button', { name: '새로 조회' }))
