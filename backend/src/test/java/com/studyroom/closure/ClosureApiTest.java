@@ -150,4 +150,12 @@ class ClosureApiTest {
         assertThat(JsonPath.<java.util.List<String>>read(reopened.getResponse().getContentAsString(), "$.slots[*].startAt")).contains("2027-01-02T01:00:00Z", "2027-01-02T01:30:00Z");
     }
 
+    @Test void rejectsNonJsonWithoutChangingClosureOrAudit() throws Exception {
+        mvc.perform(post("/api/v1/admin/closures").with(user(""+admin).roles("ADMIN")).with(csrf())
+                .contentType(MediaType.TEXT_PLAIN).content(payload("2027-01-02T10:00:00+09:00", "2027-01-02T11:00:00+09:00")))
+                .andExpect(status().isUnsupportedMediaType());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM closures",Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs",Long.class)).isZero();
+    }
+
 }

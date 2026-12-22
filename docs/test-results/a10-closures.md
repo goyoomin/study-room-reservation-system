@@ -17,3 +17,5 @@
 - 별도 검증 작업공간에서 A10 `40cdf34`와 A07 PR #21 `a6aa2b18e160b1956e485678c148e0c5c38b71ee`를 임시 결합했다. 두 실제 인증 HTTP 요청이 같은 룸 행의 잠금을 기다리는 것을 별도 PostgreSQL 연결로 확인한 뒤, 예약 생성과 제한 등록 중 먼저 대기한 요청을 바꾸어 실행했다. 제한 선행 시 제한201/예약409, 예약 선행 시 예약201/제한409, 최종 ACTIVE 교차 겹침0 및 감사 결과를 확인했다. `ReservationCreateApiTest.bookingAndClosureCannotBothWin` 2건 성공.
 - 같은 임시 공간에 A08 PR #31 `d7135509d9dea1e5f4ef814f6249749783aee7ef`의 백엔드 변경을 추가해 실제 HTTP 예약 취소와 제한 등록을 각각 먼저 대기시켰다. 취소 선행 시 취소204/제한201, 제한 선행 시 제한409/취소204이며 예약 CANCELLED·취소자 및 제한/감사 상태를 확인했다. `ReservationCreateApiTest.cancellationAndClosureCannotOverlap` 2건 성공.
 - 이 네 경합 테스트는 임시 작업공간에서만 실행했으며 A10 PR 코드나 CI에 포함되지 않았다. A07/A08 승인·병합 후 테스트를 정식 코드에 반영하고 실제 최종 통합 커밋에서 재실행해야 한다. 임시 결합은 화면의 최종 통합·운영 배포·상대 승인을 의미하지 않는다.
+
+- 2026-12-22 UTC 추가 경계 검사: ADMIN·CSRF가 유효해도 `text/plain`의 JSON 모양 POST는 415이고 제한·감사 기록이 바뀌지 않았다. 같은 `ClosureApiTest` 8건을 재실행해 모두 성공했다. 위 전체 221건 이후 추가한 검사다.
