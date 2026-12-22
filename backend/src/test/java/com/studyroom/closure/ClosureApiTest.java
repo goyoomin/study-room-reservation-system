@@ -138,4 +138,16 @@ class ClosureApiTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs",Long.class)).isZero();
     }
 
+    @Test void availabilityClosesAndReopensAfterRelease() throws Exception {
+        String path = "/api/v1/rooms/" + room + "/availability?date=2027-01-02";
+        var before = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+        assertThat(JsonPath.<java.util.List<String>>read(before.getResponse().getContentAsString(), "$.slots[*].startAt")).contains("2027-01-02T01:00:00Z");
+        String id = create("2027-01-02T10:00:00+09:00", "2027-01-02T11:00:00+09:00");
+        var blocked = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+        assertThat(JsonPath.<java.util.List<String>>read(blocked.getResponse().getContentAsString(), "$.slots[*].startAt")).doesNotContain("2027-01-02T01:00:00Z", "2027-01-02T01:30:00Z");
+        mvc.perform(delete("/api/v1/admin/closures/" + id).with(user(""+admin).roles("ADMIN")).with(csrf())).andExpect(status().isNoContent());
+        var reopened = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+        assertThat(JsonPath.<java.util.List<String>>read(reopened.getResponse().getContentAsString(), "$.slots[*].startAt")).contains("2027-01-02T01:00:00Z", "2027-01-02T01:30:00Z");
+    }
+
 }

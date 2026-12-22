@@ -10,3 +10,10 @@
 - `python3 backend/scripts/verify_auth_e2e.py`: 격리된 실제 PostgreSQL·서버 JAR·Jupyter 하위 경로에서 Chromium 데스크톱/모바일 15건 성공. ADMIN의 제한 등록·해제와 DB 상태, 비로그인·USER의 운영 API 차단을 포함한다. 초기 모바일 검사는 화면의 최소 너비 문제로 시간 초과했고 레이아웃을 수정한 후 재실행했다.
 - 최초 전체 서버 검사는 기존 룸 테스트 컨테이너의 RootlessKit 포트가 이미 사용 중이어서 211건 중 초기화 실패 1건으로 종료됐다. 다른 프로세스를 종료하지 않고 전체 명령을 재실행해 위 221건이 통과했다. 초기 실패를 성공으로 계산하지 않았다.
 - A07 예약 생성·A08 취소와의 실제 API 경합, A08/디자인 PR #33과 공통 메뉴·라우터 최종 통합, PR CI·송원진 리뷰는 미실행이다.
+
+## 가용성 및 A07·A08 임시 통합 — 2026-12-22 UTC
+
+- A10 `40cdf34` 위에서 `ClosureApiTest`를 확장했다. 공개 가용성 HTTP가 제한 전에는 10:00/10:30 슬롯을 제공하고 제한 등록 중에는 제외하며 해제 후 다시 제공하는 것을 실제 PostgreSQL로 확인했다. `./backend/gradlew -p backend test --tests 'com.studyroom.closure.ClosureApiTest' --no-daemon --console plain --max-workers=2`: 7건 성공. 앞 절의 전체 221건 실행 이후 추가한 단일 테스트이며 221건에 포함하지 않는다.
+- 별도 검증 작업공간에서 A10 `40cdf34`와 A07 PR #21 `a6aa2b18e160b1956e485678c148e0c5c38b71ee`를 임시 결합했다. 두 실제 인증 HTTP 요청이 같은 룸 행의 잠금을 기다리는 것을 별도 PostgreSQL 연결로 확인한 뒤, 예약 생성과 제한 등록 중 먼저 대기한 요청을 바꾸어 실행했다. 제한 선행 시 제한201/예약409, 예약 선행 시 예약201/제한409, 최종 ACTIVE 교차 겹침0 및 감사 결과를 확인했다. `ReservationCreateApiTest.bookingAndClosureCannotBothWin` 2건 성공.
+- 같은 임시 공간에 A08 PR #31 `d7135509d9dea1e5f4ef814f6249749783aee7ef`의 백엔드 변경을 추가해 실제 HTTP 예약 취소와 제한 등록을 각각 먼저 대기시켰다. 취소 선행 시 취소204/제한201, 제한 선행 시 제한409/취소204이며 예약 CANCELLED·취소자 및 제한/감사 상태를 확인했다. `ReservationCreateApiTest.cancellationAndClosureCannotOverlap` 2건 성공.
+- 이 네 경합 테스트는 임시 작업공간에서만 실행했으며 A10 PR 코드나 CI에 포함되지 않았다. A07/A08 승인·병합 후 테스트를 정식 코드에 반영하고 실제 최종 통합 커밋에서 재실행해야 한다. 임시 결합은 화면의 최종 통합·운영 배포·상대 승인을 의미하지 않는다.
