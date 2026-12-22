@@ -82,7 +82,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
             <div className="auth-input-wrap">
               <input id={'auth-' + name} {...register(name)} required aria-label={labels[name]}
                 type={name.includes('password') && !visiblePasswords[name] ? 'password' : name === 'email' ? 'email' : 'text'}
-                placeholder={name === 'email' ? 'name@example.com' : labels[name] + (name === 'passwordConfirmation' ? '을 다시 입력하세요' : '을 입력하세요')}
+                placeholder={name === 'email' ? 'name@example.com' : name === 'name' ? '이름을 입력하세요' : name === 'passwordConfirmation' ? '비밀번호를 다시 입력하세요' : '비밀번호를 입력하세요'}
                 autoComplete={name === 'email' ? 'username' : name === 'name' ? 'name' : signup ? 'new-password' : 'current-password'}
                 autoCapitalize="none" spellCheck={false} aria-invalid={Boolean(errors[name])}
                 className={name.includes('password') ? 'auth-password-input' : undefined}
