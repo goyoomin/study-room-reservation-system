@@ -34,6 +34,11 @@ function setup(loggedIn = true) {
   </MemoryRouter></QueryClientProvider>)
   return { client, booked }
 }
+function confirmBooking() {
+  fireEvent.click(screen.getByRole('button', { name: '예약 확인' }))
+  const final = screen.queryByRole('button', { name: '예약 확정하기' })
+  if (final) fireEvent.click(final)
+}
 beforeEach(() => { vi.mocked(authApi.me).mockResolvedValue(null) })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
@@ -92,10 +97,10 @@ describe('예약 신청 화면', () => {
     await waitFor(() => expect(client.isFetching({ queryKey: ['availability', input.roomId] })).toBe(1))
     expect(screen.getByLabelText('종료 시간')).toHaveValue('2027-01-05T02:00:00Z')
     expect(screen.getByLabelText('신청 인원')).toHaveValue(3)
-    expect(screen.getByRole('button', { name: '예약 신청' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '예약 확인' })).toBeDisabled()
     await act(async () => { finish(response(data)) })
-    await waitFor(() => expect(screen.getByRole('button', { name: '예약 신청' })).toBeEnabled())
-    fireEvent.click(screen.getByRole('button', { name: '예약 신청' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: '예약 확인' })).toBeEnabled())
+    confirmBooking()
     await waitFor(() => expect(create).toHaveBeenCalledWith({ ...input, endAt: '2027-01-05T02:00:00Z', attendeeCount: 3 }, member.id))
   })
   it.each([503, 404])('201 후 룸 재조회가 %s여도 확정 결과·번호를 유지한다', async status => {
@@ -114,9 +119,9 @@ describe('예약 신청 화면', () => {
       <Route path="/rooms/:roomId" element={<RoomDetailPage />} />
     </Routes></MemoryRouter></QueryClientProvider>)
     fireEvent.click(await screen.findByRole('button', { name: '10:00 ~ 10:30 이용 가능' }))
-    fireEvent.click(screen.getByRole('button', { name: '예약 신청' }))
+    confirmBooking()
     await waitFor(() => expect(client.getQueryState(['room', input.roomId])?.status).toBe('error'))
-    expect(screen.getByRole('heading', { name: '예약이 완료되었습니다' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: '예약이 확정되었습니다' })).toBeVisible()
     expect(screen.getByText(result.id)).toBeVisible()
   })
   it('정책 날짜가 바뀌어도 확정 결과를 보존하고 로그아웃 후에는 지운다', async () => {
@@ -140,19 +145,19 @@ describe('예약 신청 화면', () => {
     </Routes></MemoryRouter></QueryClientProvider>)
     fireEvent.change(await screen.findByLabelText('이용 날짜'), { target: { value: '2027-01-06' } })
     fireEvent.click(await screen.findByRole('button', { name: '09:00 ~ 09:30 이용 가능' }))
-    fireEvent.click(screen.getByRole('button', { name: '예약 신청' }))
-    expect(await screen.findByRole('heading', { name: '예약이 완료되었습니다' })).toBeVisible()
+    confirmBooking()
+    expect(await screen.findByRole('heading', { name: '예약이 확정되었습니다' })).toBeVisible()
     await waitFor(() => expect(client.getQueryData<{ serverNow: string }>(['room', input.roomId])?.serverNow).toBe('2027-01-05T15:00:01Z'))
     expect(screen.getByText(result.id)).toBeVisible()
     act(() => { client.setQueryData(memberKey, null) })
-    await waitFor(() => expect(screen.queryByRole('heading', { name: '예약이 완료되었습니다' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('heading', { name: '예약이 확정되었습니다' })).not.toBeInTheDocument())
     act(() => { client.setQueryData(memberKey, member) })
     expect(screen.queryByText(result.id)).not.toBeInTheDocument()
   })
   it('비로그인 이용자에게 로그인 경로를 안내한다', () => {
     setup(false)
     expect(screen.getByRole('link', { name: '로그인하고 예약하기' })).toHaveAttribute('href', '/login')
-    expect(screen.queryByRole('button', { name: '예약 신청' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '예약 확정하기' })).not.toBeInTheDocument()
   })
   it('연속된 가용 시간의 종료만 제공하고 정원을 넘는 인원은 전송하지 않는다', async () => {
     const create = vi.spyOn(bookingApi, 'create')
@@ -160,7 +165,7 @@ describe('예약 신청 화면', () => {
     const options = screen.getAllByRole('option')
     expect(options.map(option => option.textContent)).toEqual(['10:30', '11:00'])
     fireEvent.change(screen.getByLabelText('신청 인원'), { target: { value: '5' } })
-    fireEvent.click(screen.getByRole('button', { name: '예약 신청' }))
+    confirmBooking()
     expect(await screen.findByRole('alert')).toHaveTextContent('인원을 확인해 주세요')
     expect(create).not.toHaveBeenCalled()
   })
@@ -168,12 +173,13 @@ describe('예약 신청 화면', () => {
     let done!: (value: typeof result) => void
     const create = vi.spyOn(bookingApi, 'create').mockReturnValue(new Promise(resolve => { done = resolve }))
     const { client, booked } = setup()
+    fireEvent.click(screen.getByRole('button', { name: '예약 확인' }))
     const form = screen.getByLabelText('신청 인원').closest('form')!
     fireEvent.submit(form); fireEvent.submit(form)
-    expect(await screen.findByRole('button', { name: '신청 중…' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: '확정 중…' })).toBeDisabled()
     expect(create).toHaveBeenCalledTimes(1)
     done(result)
-    expect(await screen.findByRole('heading', { name: '예약이 완료되었습니다' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: '예약이 확정되었습니다' })).toBeVisible()
     expect(screen.getByText(result.id)).toBeVisible()
     expect(booked).toHaveBeenCalledWith(result)
     expect(client.getQueryState(['availability', input.roomId, '2027-01-05'])?.isInvalidated).toBe(true)
@@ -181,24 +187,123 @@ describe('예약 신청 화면', () => {
   it('409는 최신 가용성을 조회하고 성공으로 표시하지 않는다', async () => {
     vi.spyOn(bookingApi, 'create').mockRejectedValue(new BookingApiError(409, 'RESERVATION_CONFLICT'))
     const { client } = setup()
-    fireEvent.click(screen.getByRole('button', { name: '예약 신청' }))
+    confirmBooking()
     expect(await screen.findByRole('alert')).toHaveTextContent('다른 시간을 선택해 주세요')
     await waitFor(() => expect(client.getQueryState(['availability', input.roomId, '2027-01-05'])?.isInvalidated).toBe(true))
-    expect(screen.queryByRole('heading', { name: '예약이 완료되었습니다' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '예약이 확정되었습니다' })).not.toBeInTheDocument()
   })
   it('세션이 만료되면 로그인 안내로 돌아간다', async () => {
     vi.spyOn(bookingApi, 'create').mockRejectedValue(new BookingApiError(401, 'AUTHENTICATION_REQUIRED'))
     setup()
-    fireEvent.click(screen.getByRole('button', { name: '예약 신청' }))
+    confirmBooking()
     expect(await screen.findByRole('link', { name: '로그인하고 예약하기' })).toBeVisible()
   })
   it('결과가 불명확한 요청은 재시도 버튼 없이 확인 안내를 제공한다', async () => {
     const create = vi.spyOn(bookingApi, 'create').mockRejectedValue(new BookingApiError(503, 'SERVICE_TEMPORARILY_UNAVAILABLE', true))
     setup()
-    fireEvent.click(screen.getByRole('button', { name: '예약 신청' }))
+    confirmBooking()
     expect(await screen.findByRole('alert')).toHaveTextContent('예약 결과를 확인할 수 없습니다')
-    expect(screen.queryByRole('button', { name: '예약 신청' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '예약 확정하기' })).not.toBeInTheDocument()
     await new Promise(resolve => setTimeout(resolve, 1100))
     expect(create).toHaveBeenCalledTimes(1)
   })
+})
+
+describe('Stitch 예약 확인 흐름', () => {
+  it('내용 확인은 전송하지 않고 마지막 확정에서만 선택한 조건을 전송한다', async () => {
+    const create = vi.spyOn(bookingApi, 'create').mockResolvedValue({ ...result, endAt: slots[1].endAt, attendeeCount: 3 })
+    setup()
+    fireEvent.change(screen.getByLabelText('종료 시간'), { target: { value: slots[1].endAt } })
+    fireEvent.change(screen.getByLabelText('신청 인원'), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: '예약 확인' }))
+    expect(create).not.toHaveBeenCalled()
+    expect(screen.getByRole('heading', { name: '예약 내용 확인' })).toHaveFocus()
+    expect(screen.getByText('10:00 ~ 11:00')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '예약 확정하기' }))
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ ...input, endAt: slots[1].endAt, attendeeCount: 3 }, member.id))
+  })
+  it('확인 화면에서 돌아와도 종료 시간과 인원을 보존한다', () => {
+    setup()
+    fireEvent.change(screen.getByLabelText('종료 시간'), { target: { value: slots[1].endAt } })
+    fireEvent.change(screen.getByLabelText('신청 인원'), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: '예약 확인' }))
+    fireEvent.click(screen.getByRole('button', { name: '시간 다시 선택' }))
+    expect(screen.getByLabelText('종료 시간')).toHaveValue(slots[1].endAt)
+    expect(screen.getByLabelText('신청 인원')).toHaveValue(3)
+  })
+  it('확인한 종료 시각이 최신 가용성에서 사라지면 다른 조건으로 자동 확정하지 않는다', () => {
+    const create = vi.spyOn(bookingApi, 'create')
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(memberKey, member)
+    const show = (values: typeof slots) => <QueryClientProvider client={client}><MemoryRouter><BookingPanel
+      roomId={input.roomId} roomName={result.roomName} capacity={4} bookingPolicy={policy} slots={values}
+      selectedStart={input.startAt} onBusy={() => undefined} onBooked={() => undefined} /></MemoryRouter></QueryClientProvider>
+    const view = render(show(slots))
+    fireEvent.change(screen.getByLabelText('종료 시간'), { target: { value: slots[1].endAt } })
+    fireEvent.click(screen.getByRole('button', { name: '예약 확인' }))
+    view.rerender(show(slots.slice(0, 1)))
+    fireEvent.click(screen.getByRole('button', { name: '예약 확정하기' }))
+    expect(create).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('시간 정보가 변경되었습니다')
+    expect(screen.getByLabelText('종료 시간')).toHaveValue(slots[0].endAt)
+  })
+})
+
+describe('Stitch 예약 구간 선택', () => {
+  function rangeScreen(values: typeof slots, appliedPolicy = policy) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(memberKey, member)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ roomId: input.roomId, date: '2027-01-05',
+      bookingPolicy: appliedPolicy, serverNow: '2027-01-04T23:00:00Z', slots: values })))
+    render(<QueryClientProvider client={client}><MemoryRouter><AvailabilityPanel roomId={input.roomId} bookingPolicy={appliedPolicy}
+      serverNow="2027-01-04T23:00:00Z" onReloadPolicy={() => undefined} room={{ name: result.roomName, capacity: 4 }} />
+    </MemoryRouter></QueryClientProvider>)
+    return client
+  }
+  it('시작과 마지막 슬롯을 고르면 연속 구간과 종료 입력이 함께 갱신된다', async () => {
+    rangeScreen(slots)
+    fireEvent.click(await screen.findByRole('button', { name: '10:00 ~ 10:30 이용 가능' }))
+    fireEvent.click(screen.getByRole('button', { name: '10:30 ~ 11:00 이용 가능' }))
+    expect(screen.getByLabelText('종료 시간')).toHaveValue(slots[1].endAt)
+    expect(screen.getByText('선택한 시간: 10:00 ~ 11:00')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '선택 초기화' }))
+    expect(screen.queryByText(/선택한 시간:/)).not.toBeInTheDocument()
+  })
+  it('빈 구간을 건너뛰거나 최대 3시간을 넘는 선택은 기존 구간을 유지한다', async () => {
+    const more = Array.from({ length: 8 }, (_, i) => ({ startAt: new Date(Date.parse(slots[0].startAt) + i * 1800000).toISOString(),
+      endAt: new Date(Date.parse(slots[0].startAt) + (i + 1) * 1800000).toISOString() }))
+    rangeScreen(more)
+    fireEvent.click(await screen.findByRole('button', { name: '10:00 ~ 10:30 이용 가능' }))
+    fireEvent.click(screen.getByRole('button', { name: '13:00 ~ 13:30 이용 가능' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('최대 3시간')
+    expect(screen.getByLabelText('종료 시간')).toHaveValue(more[0].endAt)
+    cleanup()
+    rangeScreen(slots)
+    fireEvent.click(await screen.findByRole('button', { name: '10:00 ~ 10:30 이용 가능' }))
+    fireEvent.click(screen.getByRole('button', { name: '11:30 ~ 12:00 이용 가능' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('연속된 시간')
+    expect(screen.getByLabelText('종료 시간')).toHaveValue(slots[0].endAt)
+  })
+  it('서버 최소 길이가 60분이면 첫 선택부터 유효한 종료 시간을 사용한다', async () => {
+    rangeScreen(slots, { ...policy, minReservationMinutes: 60 })
+    fireEvent.click(await screen.findByRole('button', { name: '10:00 ~ 10:30 이용 가능' }))
+    expect(screen.getByLabelText('종료 시간')).toHaveValue(slots[1].endAt)
+    expect(screen.getByText('선택한 시간: 10:00 ~ 11:00')).toBeVisible()
+  })
+  it('재조회로 구간 끝이 사라지면 시작이 남아도 선택을 해제하고 자동 복원하지 않는다', async () => {
+    const client = rangeScreen(slots)
+    fireEvent.click(await screen.findByRole('button', { name: '10:00 ~ 10:30 이용 가능' }))
+    fireEvent.click(screen.getByRole('button', { name: '10:30 ~ 11:00 이용 가능' }))
+    const data = { roomId: input.roomId, date: '2027-01-05', bookingPolicy: policy,
+      serverNow: '2027-01-04T23:00:00Z', slots: slots.slice(0, 1) }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(data)))
+    await act(async () => { await client.invalidateQueries({ queryKey: ['availability', input.roomId] }) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('예약 가능한 시간이 변경되었습니다')
+    expect(screen.queryByText(/선택한 시간:/)).not.toBeInTheDocument()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ ...data, slots })))
+    fireEvent.click(screen.getByRole('button', { name: '새로 조회' }))
+    await screen.findByRole('button', { name: '10:30 ~ 11:00 이용 가능' })
+    expect(screen.queryByText(/선택한 시간:/)).not.toBeInTheDocument()
+  })
+
 })

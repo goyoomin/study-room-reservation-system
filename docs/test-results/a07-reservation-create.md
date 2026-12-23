@@ -122,3 +122,79 @@ JPA2건을 합치면 기능 검사227건을 분리 실행으로 확인했지만 
 
 PR10/12 실제승인·병합은 확인됐지만 PR17/19는 승인·병합대기이므로 PR21 DRAFT를 유지한다.
 A06/A08/A10 실제API와의 제품경합·전체A07/A11·학교SSO/Windows/운영HTTPS는 별도다. 자기승인·PR병합·배포는 수행하지 않았다.
+
+## 2026-12-19 최신 dev·PR19 충돌 해소 검증
+
+기준은 기존 PR21 afcad9b466c20c1ce7aa01a836ed80dfcc2b1bf5다.
+PR19 최신29d09151cef74fa036ef5a34bdefc4f18deff44a가 dev7da841ac8f8432a4e550fb2c81180a128f77f1ec를 포함함을 확인했다.
+원본 merge f1798803ba93272899937e1eec4c5f8aa47a056b로 두 선행을 함께 반영했다.
+협업 문서1곳만 충돌했으며 양쪽 고유 기록은 보존하고, 본문이 완전히 같은 PR17 두 절은 중복 한 복사만 정리했다.
+병합 전후 비문서 전체 파일을 대조해 실행 코드·전체 테스트·CI·의존성/lock·Flyway가 afcad9b와 동일함을 확인했다.
+새 문서 갱신은 별도 커밋이며 아래 제품 검증 소스는 f179880이다.
+
+| 요구/검사 | 실제 실행과 결과 | 상태 |
+| --- | --- | --- |
+| 서버 전체·실제 PostgreSQL | clean test bootJar227건/실패·오류·skip0, BUILD SUCCESSFUL1m10s, exit0 | PASS |
+| 프론트 독립 설치·전체 검사 | 새 npm ci, Node4+Vitest43, 타입·린트·프로덕션 빌드 각각 exit0 | PASS |
+| 실제 인증·룸·가용성·예약 | PG/JAR/Jupyter Vite/Chromium11건24.9s, 전체 명령31.18s/exit0, 최종ACTIVE2/회원2/중복추가저장0 | PASS |
+| 모의 API 반응형 | 룸 목록·상세320/375/1280px6건2.3s, 명령exit0 | PASS |
+| Compose | 임시 프로젝트의 실제 DB 준비·오류 입력 비노출·암호 불일치3건, exit0 | PASS |
+| 명세·문서·PR 경로 | OpenAPI20동작/23schema/16계약과 PR 규칙7개 | PASS |
+
+실행일은2026-12-19 UTC, LinuxARM64/Java21.0.13.1+2/Gradle9.9.3/Node24.22.2/npm11.19.1/
+PostgreSQL17.12/Playwright1.65.2·Chromium159다.
+로컬 서버 명령은 CPU2·worker2·Spring test context cache1을 환경변수로 명시했다.
+실행 환경의 Docker 소켓·브라우저 라이브러리/폰트 경로는 소스에 하드코딩하지 않았다.
+원격 CI는 일반 서버 설정의 전체 명령과 실제11개·모의6개 단계를 새 최종 head에서 별도로 확인한다.
+
+### 중간 종료와 최종 실행의 구분
+
+첫 묶음 실행은 실제 Playwright11개24.4s와 DB2|2까지 출력된 뒤 상위 실행 셸이143으로 종료됐다.
+뒤따를 모의 브라우저·Compose는 그 실행에서 시작되지 않았다. 첫 묶음의 전체 성공이나 exit0으로 기록하지 않는다.
+종료 원인은 확정하지 않았으며 당시 Docker 접속은 정상, 조회한 cgroup PID/OOM 제한 이벤트는0이었다.
+같은 제품 소스/원본 실행기를 독립 프로세스로 다시 실행해 실제11개·최종DB2|2와 exit0을 확인했다.
+모의6개와 Compose3개도 순서대로 각각 exit0을 수집했다. 테스트의 retries0이나 단언/시간 정책/검사 강도는 변경하지 않았다.
+첫 로그와 후속 명령별 시작·종료 시각, 소요 시간, exit code를 분리 보관했다.
+
+PR17의 실제 승인·병합은 완료돼 이전 날짜의 대기 기록은 해소됐다.
+PR19의 상대 승인·실제 dev 병합은 남아 PR21은 초안으로 유지한다.
+A06/A08/A10 실제 API와의 제품 경합·전체 A11/A12 수용·운영 배포는 이번 동기화 범위가 아니다.
+기존 미리보기의 소스·프로세스·계정·다른 worktree와 루트 미커밋을 보존하며 새 독립 검토를 수행했다고 기록하지 않는다.
+
+
+## 2026-12-21 PR19 실제 병합 후 최신 dev 재검증
+
+실행자 송원진. 실행 구간 2026-12-21T15:03:01.385013+00:00 ~ 2026-12-21T15:05:17.252428+00:00.
+제품 검증 SHA는25c5e2069b60c76a0c1cdf2c23ebb27f4b1cf41a이며, 최신 dev effc8ce00c88560a1ae53ed020c56aea29d5346d를 부모로 포함하는 원본 merge다.
+기존 PR21/head15ec2c0과 병합 직후 전체 tree가 같음을 git diff로 검증했다. 이후 변경은 현재 상태 안내·협업 이력·이 검증 문서뿐이며 실행 코드·테스트·CI·의존성/lock·Flyway는 불변이다.
+
+### 충돌 해결 근거
+
+PR19 원본29d0915가 기존 PR21의 ancestor이고 squash 병합된 dev effc8ce와 전체 tree가 동일함을 확인했다.
+충돌5개 파일 중 실행기/Playwright 설정/가용성 패널/룸 상세는 incoming blob이 이미 반영한 원본과 같아 기존 예약 폼·확정 결과·모바일 booking·최종 DB 단언을 유지했다.
+협업 문서의 incoming 모든 절이 기존 본문과 동일하게 포함됨을 대조했다. 양쪽 고유 기록과 이전 날짜의 실제 결과는 삭제하지 않는다.
+
+### 실제 명령과 결과
+
+| 검증 | 명령 | 실제 결과 |
+|---|---|---|
+| 실제 PostgreSQL 전체 서버 | `./backend/gradlew -p backend clean test bootJar --max-workers=2 --no-daemon --console plain` | PASS227·실패/오류/skip0·70.95초·exit0 |
+| 독립 프론트 의존성 설치 | `npm ci --no-fund` (frontend/) | PASS·exit0 |
+| 프론트 테스트 | `npm test` (frontend/) | PASS Node4+Vitest43·exit0 |
+| 타입·린트·빌드 | `npm run typecheck`, `npm run lint`, `npm run build` (frontend/) | 각각 PASS·exit0 |
+| 실제 PG/JAR/Jupyter 경로 예약 화면 | `python3 backend/scripts/verify_auth_e2e.py` | PASS11·24.4초·전체명령30.70초·exit0 |
+| 모의 API 반응형 회귀 | `npm run test:browser -- --workers=1` (frontend/) | PASS6·명령2.72초·exit0 |
+| 격리 Compose 자격증명 | `python3 backend/scripts/verify_compose.py` | PASS3·13.43초·exit0 |
+| 명세·문서 | `python3 scripts/validate_docs.py` | PASS20동작/23스키마/16계약 |
+| PR 경로 규칙 | `python3 -m unittest discover -s scripts/tests -v` | PASS7·exit0 |
+
+서버 XML의 tests/failures/errors/skipped를 실제 집계했다. Playwright는 데스크톱·모바일에서 로그인·가용성·예약 성공/중복 거절을 검증했고, 실제 최종 DB는 전용 룸의 ACTIVE2건/서로 다른 회원2명으로 일치했다. 모의 화면 검사는 실제 API 검사를 대체하지 않는다.
+환경은 Linux ARM64/Java21.0.13.1+2/Gradle9.9.3/Node24.22.2/npm11.19.1/고정PG17.12/Playwright1.65.2/Chromium159다. 개인 Rootless Docker29.6.2와 기존 브라우저 라이브러리/폰트 캐시를 사용했다.
+로컬 서버 전체검사에는 자원 제한을 위한 `JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Dspring.test.context.cache.maxSize=1'`을 적용했다. 코드·CI의 검사 강도는 완화하지 않았으며 일반 설정의 서버 전체 실행은 같은 최종 head의 원격 CI에서 별도로 확인한다.
+Gradle10 예정 제거·JVM CDS·색상 환경 경고는 로그에 보존한다. 이번 로컬 검증 명령은 모두 첫 실행에서 exit0이었다. 이전 날짜의 실패와 재실행 이력은 당시 기록으로 그대로 남긴다.
+
+### 범위와 남은 확인
+
+PR10/12/17/19는 실제 dev 병합 완료다. PR21은 상대 검토·승인과 A06 실제 상태/정원 변경 HTTP 경합 등 후속 통합 확인을 위해 초안으로 유지한다.
+A06/A08/A10 실제 API 경합·전체 A11/A12 수용·운영 배포는 이번 동기화에서 실행하지 않았다. 기존 미리보기 소스·계정·다른 작업폴더·루트 미커밋은 보존한다.
+최종 문서 커밋에서 명세/문서 검사를 다시 실행하고, 개인 출발 브랜치에 일반 push한 뒤 동일 head CI5와 실제 단계/로그 결과를 PR21 및 이슈20에 기록한다. 새 독립 리뷰·자기 승인·PR병합·운영 배포를 수행했다고 기록하지 않는다.
