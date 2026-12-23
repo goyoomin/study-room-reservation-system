@@ -18,6 +18,7 @@
 .reservation-filter-actions { display: flex; gap: 8px; flex-shrink: 0; }
 .admin-reservations button,.reservation-detail button { min-height: 36px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: white; color: var(--text); font: inherit; font-size: 12px; }
 .admin-reservations .reservation-search-submit { background: var(--primary); border-color: var(--primary); color: white; }
+.admin-reservations .reservation-search-submit:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
 .admin-reservations button:disabled { opacity: .5; cursor: not-allowed; }
 .reservation-result-count { margin: 0 0 14px; font-size: 12px; color: var(--body); }
 .reservation-result-count strong { color: var(--text); }

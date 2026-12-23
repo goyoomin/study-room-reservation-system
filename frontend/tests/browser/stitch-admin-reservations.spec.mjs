@@ -27,6 +27,18 @@ for (const width of [320, 375, 1440]) {
     await page.goto('/admin/reservations')
     await expect(page.locator('.reservation-results > li')).toHaveCount(4)
     await expect(page.getByRole('navigation', { name: '운영 메뉴' }).getByRole('link', { name: '룸 관리' })).toHaveAttribute('href', '/admin/rooms')
+    const searchButton = page.getByRole('button', { name: '검색', exact: true })
+    await searchButton.hover()
+    const contrast = await searchButton.evaluate(el => {
+      const style = getComputedStyle(el)
+      function luminance(rgb) {
+        const channels = rgb.match(/[0-9.]+/g).slice(0,3).map(Number).map(c => c / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
+        return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722
+      }
+      const a = luminance(style.color), b = luminance(style.backgroundColor)
+      return (Math.max(a,b) + .05) / (Math.min(a,b) + .05)
+    })
+    expect(contrast).toBeGreaterThanOrEqual(4.5)
     await capture('list')
     const trigger = page.getByRole('button', { name: '상세보기', exact: true }).first()
     await trigger.focus(); await trigger.press('Enter')
