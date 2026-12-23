@@ -18,7 +18,7 @@ test('운영자 검색·정렬·페이지·비활성룸·권한 회수는 실제
   await page.getByLabel('종료일').fill(process.env.E2E_AVAILABLE_DATE!)
   await page.getByLabel('룸 번호',{exact:true}).fill('9007199254740997')
   const search=async()=>{
-    const expected={startDate:await page.getByLabel('시작일').inputValue(),endDate:await page.getByLabel('종료일').inputValue(),roomId:await page.getByLabel('룸 번호',{exact:true}).inputValue(),status:await page.getByLabel('예약 상태',{exact:true}).inputValue(),sort:await page.getByLabel('정렬',{exact:true}).inputValue(),size:await page.getByLabel('페이지 크기').inputValue(),page:'0'}
+    const expected={startDate:await page.getByLabel('시작일').inputValue(),endDate:await page.getByLabel('종료일').inputValue(),roomId:await page.getByLabel('룸 번호',{exact:true}).inputValue(),status:await page.getByRole('combobox',{name:'예약 상태',exact:true}).inputValue(),sort:await page.getByRole('combobox',{name:'정렬',exact:true}).inputValue(),size:await page.getByRole('combobox',{name:'페이지 크기',exact:true}).inputValue(),page:'0'}
     const result=page.waitForResponse(r=>r.url().includes('/api/v1/admin/reservations?')&&r.request().method()==='GET'&&Object.entries(expected).every(([key,value])=>(new URL(r.url()).searchParams.get(key)??'')===value))
     await page.getByRole('button',{name:'검색',exact:true}).click()
     const response=await result;expect(response.status()).toBe(200);return response.json()

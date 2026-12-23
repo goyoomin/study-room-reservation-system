@@ -81,3 +81,16 @@ test('유효 최대 길이와 재조회·401에서도 가로 넘침과 이전 �
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByText(long.memberName)).toHaveCount(0)
 })
+
+
+test('태블릿 폭에서 기존 ADMIN 공통 메뉴가 화면을 벗어나지 않는다', async ({page}) => {
+  await page.route('**/api/v1/auth/me', route => route.fulfill({json:{...admin,name:'가'.repeat(50)}}))
+  for (const width of [641,768,960]) {
+    await page.setViewportSize({width,height:900})
+    await page.goto('/account')
+    await expect(page.getByRole('link',{name:'내 예약',exact:true})).toBeVisible()
+    await expect(page.getByRole('link',{name:'스터디룸 관리',exact:true})).toBeVisible()
+    await expect(page.getByRole('link',{name:'예약 현황',exact:true})).toBeVisible()
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+  }
+})
