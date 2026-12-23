@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminReservationsPage } from './AdminReservationsPage'
@@ -7,7 +7,7 @@ import { createAdminReservationsApi, parseFilters } from './api'
 import { authApi } from '../../auth/api'
 import { AuthNavigation } from '../../auth/AuthPages'
 import { adminReservationsApi } from './api'
-import { memberKey, replaceSession } from '../../auth/session'
+import { memberKey, replaceSession, useVerifiedSession } from '../../auth/session'
 
 vi.mock('../../auth/api', async original => ({ ...await original<typeof import('../../auth/api')>(), authApi: { me: vi.fn() } }))
 const admin={id:'1',name:'가상운영자',email:'admin@example.test',role:'ADMIN' as const,createdAt:'2027-01-01T00:00:00Z',updatedAt:'2027-01-01T00:00:00Z'}
@@ -180,4 +180,67 @@ describe('운영 검색 화면을 닫은 뒤 세션 재확인',()=>{
     expect(client.getQueryData(memberKey)).toMatchObject({id:'2'})
     expect(client.getQueryData(key)).toBeDefined()
   })
+})
+
+
+describe('운영 예약 시안 상호작용',()=>{
+  beforeEach(()=>{
+    Object.defineProperty(HTMLDialogElement.prototype,'showModal',{configurable:true,value:function(this:HTMLDialogElement){this.setAttribute('open','')}})
+    Object.defineProperty(HTMLDialogElement.prototype,'close',{configurable:true,value:function(this:HTMLDialogElement){this.removeAttribute('open')}})
+  })
+  afterEach(()=>{cleanup();Reflect.deleteProperty(HTMLDialogElement.prototype,'showModal');Reflect.deleteProperty(HTMLDialogElement.prototype,'close')})
+  it('조회된 실제 예약의 상세만 표시하고 닫을 수 있다',async()=>{
+    setup();await screen.findByText('가상예약자')
+    fireEvent.click(screen.getByRole('button',{name:'상세보기'}))
+    const detail=await screen.findByRole('dialog',{name:'예약 상세 정보'})
+    expect(within(detail).getByText('9007199254741001')).toBeVisible()
+    expect(within(detail).getByText('가상예약자')).toBeVisible()
+    expect(within(detail).getByText('2명')).toBeVisible()
+    expect(detail).not.toHaveTextContent('admin@example.test')
+    fireEvent.click(within(detail).getByRole('button',{name:'닫기'}))
+    await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+  it('초기화는 작성 중인 조건과 페이지를 버리고 기본 조건을 새로 조회한다',async()=>{
+    const fetcher=vi.fn().mockImplementation((path:string)=>{
+      const p=new URL(path,'http://localhost').searchParams
+      return Promise.resolve(response(page([row],21,Number(p.get('page')??0))))
+    });vi.stubGlobal('fetch',fetcher);setup();await screen.findByText('가상예약자')
+    fireEvent.click(screen.getByRole('button',{name:'다음'}));await screen.findByText('2 페이지')
+    fireEvent.change(screen.getByLabelText('룸 번호'),{target:{value:'9007199254740993'}})
+    fireEvent.change(screen.getByLabelText('예약 상태'),{target:{value:'CANCELLED'}})
+    fireEvent.click(screen.getByRole('button',{name:'초기화'}))
+    await screen.findByText('1 페이지');await waitFor(()=>expect(screen.getByLabelText('룸 번호')).toHaveValue(''))
+    expect(screen.getByLabelText('예약 상태')).toHaveValue('')
+    const url=new URL(fetcher.mock.calls.at(-1)![0] as string,'http://localhost')
+    expect(Object.fromEntries(url.searchParams)).toEqual({sort:'startAt,asc',page:'0',size:'20'})
+  })
+  it('상세를 연 뒤 재조회하면 이전 상세를 즉시 버리고 성공 후에도 자동으로 다시 열지 않는다',async()=>{
+    const {client}=setup();await screen.findByText('가상예약자')
+    fireEvent.click(screen.getByRole('button',{name:'상세보기'}));await screen.findByRole('dialog')
+    let resolve!:(v:Response)=>void
+    vi.stubGlobal('fetch',vi.fn().mockImplementation(()=>new Promise<Response>(r=>{resolve=r})))
+    let pending!:Promise<void>
+    await act(async()=>{pending=client.invalidateQueries({queryKey:['admin','reservations']})})
+    await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await act(async()=>{resolve(response(page([{...row,memberName:'갱신된 예약자'}])));await pending})
+    await screen.findByText('갱신된 예약자')
+    await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+  it('로그아웃은 열려 있는 상세의 개인정보도 제거한다',async()=>{
+    const {client}=setup();await screen.findByText('가상예약자')
+    fireEvent.click(screen.getByRole('button',{name:'상세보기'}));await screen.findByRole('dialog')
+    await act(async()=>{client.setQueryData(memberKey,null)})
+    await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.queryByText('가상예약자')).not.toBeInTheDocument()
+  })
+})
+
+it('새 내 예약 가드의 세션 재확인도 이전 운영자 개인정보 캐시를 제거한다',async()=>{
+  function VerifiedProbe(){const session=useVerifiedSession();return <p>{session.data?.role??'익명'}</p>}
+  const {client,unmount}=setup();await screen.findByText('가상예약자')
+  const oldKey=client.getQueriesData({queryKey:['admin','reservations']})[0][0]
+  unmount();vi.mocked(authApi.me).mockResolvedValue({...admin,role:'USER' as const})
+  render(<QueryClientProvider client={client}><VerifiedProbe/></QueryClientProvider>)
+  await screen.findByText('USER')
+  expect(client.getQueryState(oldKey)).toBeUndefined()
 })
