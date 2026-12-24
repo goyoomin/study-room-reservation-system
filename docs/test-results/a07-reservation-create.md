@@ -198,3 +198,35 @@ Gradle10 예정 제거·JVM CDS·색상 환경 경고는 로그에 보존한다.
 PR10/12/17/19는 실제 dev 병합 완료다. PR21은 상대 검토·승인과 A06 실제 상태/정원 변경 HTTP 경합 등 후속 통합 확인을 위해 초안으로 유지한다.
 A06/A08/A10 실제 API 경합·전체 A11/A12 수용·운영 배포는 이번 동기화에서 실행하지 않았다. 기존 미리보기 소스·계정·다른 작업폴더·루트 미커밋은 보존한다.
 최종 문서 커밋에서 명세/문서 검사를 다시 실행하고, 개인 출발 브랜치에 일반 push한 뒤 동일 head CI5와 실제 단계/로그 결과를 PR21 및 이슈20에 기록한다. 새 독립 리뷰·자기 승인·PR병합·운영 배포를 수행했다고 기록하지 않는다.
+
+
+<!-- pr21-dev-integration-20261224 -->
+## 2026-12-24 A06·A08 병합 후 최신 dev 통합
+
+기능 검증 소스 `118cd196bacafc7ea7707be25f82824191b45a13`. 최신 dev `f1f3077`에서 새 개인 브랜치를 만들고 기존 PR21 `e8a950f`를 원본 merge `d5abcbe`로 통합했다. 기존 예약·운영 미리보기 소스와 계정은 작업 중 보존한다. 별도 source worktree에서만 수정하고 이전 커밋의 검증을 현재 결과로 소급하지 않는다.
+
+공통 인증 메뉴·모바일 설정·협업 문서3곳을 해결해 예약 시안·룸 관리·내 예약의 실제 경로와 단일 QueryClientProvider·세션 가드를 유지했다. 양쪽 부모와 이전5764 협업 문서의 모든 비어 있지 않은 행이 보존되는지 대조했다. 서버 제품·API·의존성 버전/lock·Flyway는 양쪽 원본 그대로이며 새로 변경하지 않았다. A09의 화면/API는 가져오지 않았다.
+
+### 실패 재현과 보완
+
+생성 성공 뒤 빈 내 예약 목록이30초 캐시로 재사용되는 회귀를 추가해 실제 새 예약 ID 대신 빈 배열이 읽히는 실패를 확인했다. `['my-reservations', memberId]`를 무효화하도록 수정한 뒤 전체 프론트 검사를 통과했다. A06 실제 브라우저 회귀의 옛 제목 선택자는 통합된 시안 제목으로 맞추고 기존 서버·DB 단언을 유지했다. 같은 사용자 세션에서 빈 내 예약→생성201→내 예약 상세→취소→취소 상태 GET200→가용 슬롯 복원을 PC·모바일로 검증한다.
+
+첫 로컬 서버 실행은67개 중62성공/5실패였다. 예약 생성45개는 통과했으나 이후 Docker 소켓 소실과 DB 연결 EOF로 일부 테스트와 컨테이너 초기화가 실패했다. 같은 시점의 추가 Java 버전 확인 명령도 VM 스레드 EAGAIN으로 실패했으므로 환경 확인 성공으로 기록하지 않는다. cgroup OOM kill은0이었지만 중단의 호출 주체와 근본 원인은 확정하지 않았다. 원시 로그·XML을 보존했다.
+
+개인 Docker 소켓 연결과 서버29.6.2 응답이 다시 정상임을 확인한 뒤 코드 변경 없이 순차 재실행했다. 로컬 DB 검사가 다시 성공했다고 해서 호스트 환경의 중단 원인을 해결했다고 판단하지 않는다. 호스트 서비스 재시작·기존 서버 중지로 자원을 확보하거나 실패 테스트를 건너뛰지 않았다.
+
+### 실행 결과
+
+- Linux ARM64, Java21, Node24.22.2, 고정 PostgreSQL17.12, Gradle Wrapper, Playwright/Chromium.
+- 기준선 최신 dev: fresh npm ci, Node4+Vitest58·타입·린트·빌드 성공.
+- 통합 후 기존80개 회귀 성공, 캐시 보완 후 Node4+Vitest81·타입·린트·빌드 성공.
+- 서버 재실행: `./backend/gradlew -p backend test --tests 'com.studyroom.room.admin.*' --tests 'com.studyroom.reservation.mine.*' --tests 'com.studyroom.reservation.cancel.*' --tests 'com.studyroom.reservation.create.ReservationCreateApiTest' bootJar --rerun-tasks --no-daemon --console plain --max-workers=1`. 단위 및 실제 PostgreSQL/API를 포함한86개, 실패·오류·skip0. 서버 전체 suite 재실행으로 표현하지 않는다.
+- 해당 검사 프로세스만 CPU2·Gradle worker1·`JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Dspring.test.context.cache.maxSize=1'`·Gradle heap256m/metaspace192m을 사용했다.
+- `python3 backend/scripts/verify_auth_e2e.py`: 실제PG·실행JAR·Jupyter 경로 Vite·Chromium17개 성공(1.2분), 예약 전용룸 최종ACTIVE2건·서로 다른 회원2명·중복 신청 추가 저장 없음.
+- `npm run test:browser -- --workers=1`: 모의 브라우저15개 성공. 실제 서버 검사로 표현하지 않는다.
+- `python3 scripts/validate_docs.py`, `python3 -m unittest discover -s scripts/tests -v`: 문서/API 계약·PR 경로7개 성공.
+- 추가 독립 리뷰 agent를 파견한 것으로 기록하지 않는다. 충돌의 양쪽 원문·공통 라우트·권한·현재 Query 키를 직접 대조하고 실행 검증했다.
+
+명령의 전체 인자·실행 시각·소스·종료 코드와 실패 증거는 로컬 작업 기록에 보관한다. 최종 커밋 필수 CI5개와 일반 설정 서버 전체 검사의 실제 실행은 PR21 검사 탭과 이슈20 최신 기록에서 확인한다. 상대 승인·전체 교차 HTTP 경합·A10·운영HTTPS/학교SSO/Windows 실기기·배포는 별도이며 초안을 유지한다.
+
+순차 재실행 UTC: 2026-12-24T15:57:04.105950+00:00 ~ 2026-12-24T16:00:03.242207+00:00.변경한 프론트 기능 소스는 위118cd19이고 이후는 문서 변경뿐이다.
