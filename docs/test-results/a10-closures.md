@@ -19,3 +19,13 @@
 - 이 네 경합 테스트는 임시 작업공간에서만 실행했으며 A10 PR 코드나 CI에 포함되지 않았다. A07/A08 승인·병합 후 테스트를 정식 코드에 반영하고 실제 최종 통합 커밋에서 재실행해야 한다. 임시 결합은 화면의 최종 통합·운영 배포·상대 승인을 의미하지 않는다.
 
 - 2026-12-22 UTC 추가 경계 검사: ADMIN·CSRF가 유효해도 `text/plain`의 JSON 모양 POST는 415이고 제한·감사 기록이 바뀌지 않았다. 같은 `ClosureApiTest` 8건을 재실행해 모두 성공했다. 위 전체 221건 이후 추가한 검사다.
+
+## A08 병합 후 최신 dev 통합 — 2026-12-24 UTC
+
+- A10 `38f71572c9dd1d834952368644e774a54f9e9a2c`에 dev `f1f3077c7f210baff463cce8a7842a17565547b9`를 병합 중인 작업 트리. 협업 이력·모바일 검사 목록·라우터·인증 메뉴의 양쪽 변경을 보존하고 공통 `useVerifiedSession`을 재사용했다. A08의 내 예약과 A10의 운영 제한 경로 모두 유지한다.
+- `ClosureCancellationRaceHttpTest`는 실제 HTTP 서버·별도 로그인 세션·PostgreSQL 연결과 룸 행 잠금 대기를 사용한다. 취소 우선 204/제한 201, 제한 우선 409/취소 204를 검증하며 취소자·최종 예약/제한·감사와 활성 교차 겹침 0을 확인한다. 두 경우 모두 성공했고 정식 테스트 파일에 포함한다.
+- 첫 `clean test bootJar --no-daemon --console plain --max-workers=2`는 시스템의 native thread 한도로 230건 중 3건이 실패하고 테스트 프로세스가 중단됐다. 재시도는 테스트 중 Docker 소켓을 찾지 못해 실패했다. 현재 소켓 경로로 제한해 재시도했을 때는 Testcontainers 보조 정리 컨테이너(Ryuk) 기동이 실패했다. 이 실패들을 성공으로 기록하지 않는다.
+- `TESTCONTAINERS_RYUK_DISABLED=true JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Dspring.test.context.cache.maxSize=1' ./backend/gradlew -p backend clean test bootJar --no-daemon --console plain --max-workers=2`: 실제 PostgreSQL 포함 236건 성공, 실패·오류·건너뜀 0. 보조 정리 컨테이너만 비활성화했으며 테스트 DB는 실제 Testcontainers PostgreSQL이다. 실행 후 Testcontainers 레이블의 잔여 컨테이너가 없음을 확인했다.
+- 프론트 `npm test`: Node 4건·Vitest 64건 성공. 타입·린트·빌드 성공. 기존과 동일한 lock 파일의 로컬 의존성을 재사용했다. 다른 탭에서 ADMIN 권한이 사라진 경우 서버 재확인 전 내용을 숨기고 이전 계정 제한 캐시를 제거하는 검증을 포함한다.
+- 실제 PostgreSQL·JAR·Jupyter 경로 Playwright 17건 성공(데스크톱/모바일 내 예약·관리 룸·운영 제한 포함). 기존 모의 API 반응형 검사 9건, OpenAPI/문서 검사 및 PR 경로 규칙 7건 성공. 실제와 모의 브라우저 결과를 구분한다.
+- A07 PR #21의 실제 생성과 제한 등록 경합은 기존 임시 결합에서만 확인했다. A07의 새 head 및 최종 dev 병합 후 정식 테스트에 반영해야 한다. PR 원격 CI·상대 리뷰는 미실행이다.

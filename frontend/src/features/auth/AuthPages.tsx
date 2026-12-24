@@ -117,6 +117,6 @@ export function AuthNavigation() {
   const session = useSession()
   return <header className="auth-nav"><Link to="/" className="auth-brand">StudyRoom</Link><nav aria-label="계정 메뉴">
     {session.isPending ? <span role="status">계정 확인 중</span> : session.isError ? <Link to="/account">계정 다시 확인</Link> : session.data
-      ? <>{session.data.role === 'ADMIN' && <><Link to="/admin/rooms">스터디룸 관리</Link><Link to="/admin/closures">운영 제한</Link></>}<Link to="/account">내 계정</Link></> : <><Link to="/login">로그인</Link><Link to="/signup">회원가입</Link></>}
+      ? <><Link to="/my-reservations">내 예약</Link>{session.data.role === 'ADMIN' && <><Link to="/admin/rooms">스터디룸 관리</Link><Link to="/admin/closures">운영 제한</Link></>}<Link to="/account">내 계정</Link></> : <><Link to="/login">로그인</Link><Link to="/signup">회원가입</Link></>}
   </nav></header>
 }

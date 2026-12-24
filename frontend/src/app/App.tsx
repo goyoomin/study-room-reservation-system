@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, Route, Routes } from 'react-router'
 import { AuthForm, AccountPage, AuthNavigation } from '../features/auth/AuthPages'
@@ -6,8 +6,8 @@ import { RoomDetailPage } from '../features/rooms/RoomDetailPage'
 import { RoomListPage } from '../features/rooms/RoomListPage'
 import { RoomAdminPage } from '../features/admin/rooms/RoomAdminPage'
 import { ClosuresPage } from '../features/admin/closures/ClosuresPage'
-import { memberKey, useSession } from '../features/auth/session'
-import { authApi } from '../features/auth/api'
+import { useSession, useVerifiedSession } from '../features/auth/session'
+import { MyReservationSessionRoute } from './MyReservationSessionRoute'
 
 function NotFoundPage() {
   return <main className="shell"><h1>페이지를 찾을 수 없습니다</h1><Link to="/">처음으로 돌아가기</Link></main>
@@ -22,10 +22,9 @@ function AdminRoomsRoute() {
   return <RoomAdminPage key={session.data.id} />
 }
 
-function AdminClosuresRoute() {
+export function AdminClosuresRoute() {
   const client = useQueryClient()
-  const session = useQuery({ queryKey: memberKey, queryFn: authApi.me, retry: false, staleTime: 0,
-    refetchOnMount: 'always', refetchOnWindowFocus: 'always', enabled: typeof window !== 'undefined' })
+  const session = useVerifiedSession()
   useEffect(() => {
     if (session.isPending || session.isFetching || session.isError) return
     const id = session.data?.role === 'ADMIN' ? session.data.id : undefined
@@ -48,6 +47,8 @@ export function App() {
       <Route path="/login" element={<AuthForm key="login" mode="login" />} />
       <Route path="/signup" element={<AuthForm key="signup" mode="signup" />} />
       <Route path="/account" element={<AccountPage />} />
+      <Route path="/my-reservations" element={<MyReservationSessionRoute detail={false} />} />
+      <Route path="/my-reservations/:reservationId" element={<MyReservationSessionRoute detail />} />
       <Route path="/admin/rooms" element={<AdminRoomsRoute />} />
       <Route path="/admin/closures" element={<AdminClosuresRoute />} />
       <Route path="*" element={<NotFoundPage />} />

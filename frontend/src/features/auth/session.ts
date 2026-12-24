@@ -14,3 +14,9 @@ export function useSession() {
   return useQuery({ queryKey: memberKey, queryFn: () => authApi.me(), retry: false, staleTime: 30_000,
     enabled: typeof window !== 'undefined' })
 }
+
+/** 개인정보 화면은 진입·탭 복귀 때 세션을 다시 확인한다. */
+export function useVerifiedSession() {
+  return useQuery({ queryKey: memberKey, queryFn: () => authApi.me(), retry: false, staleTime: 0,
+    refetchOnMount: 'always', refetchOnWindowFocus: 'always', enabled: typeof window !== 'undefined' })
+}
