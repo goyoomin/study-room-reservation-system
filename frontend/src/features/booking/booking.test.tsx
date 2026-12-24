@@ -307,3 +307,15 @@ describe('Stitch 예약 구간 선택', () => {
   })
 
 })
+
+
+it('예약을 만든 뒤 내 예약으로 돌아가면 30초 캐시 대신 새 예약을 읽는다',async()=>{
+  vi.spyOn(bookingApi,'create').mockResolvedValue(result)
+  const {client}=setup()
+  const key=['my-reservations',member.id,0]
+  client.setQueryData(key,{content:[],page:0,size:20,totalElements:0})
+  confirmBooking()
+  await screen.findByRole('heading',{name:'예약이 확정되었습니다'})
+  const next=await client.fetchQuery({queryKey:key,staleTime:30000,queryFn:async()=>({content:[result],page:0,size:20,totalElements:1})})
+  expect(next.content.map(row=>row.id)).toEqual(['9007199254740995'])
+})

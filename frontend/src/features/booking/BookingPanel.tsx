@@ -49,7 +49,7 @@ function AuthenticatedBooking({ memberId, ...props }: Props & { memberId: string
   const client = useQueryClient()
   const { onBusy } = props
   const submitting = useRef(false)
-  const invalidate = () => Promise.all([['availability', props.roomId], ['reservations'], ['admin', 'reservations'], ['room', props.roomId]]
+  const invalidate = () => Promise.all([['availability', props.roomId], ['reservations'], ['my-reservations', memberId], ['admin', 'reservations'], ['room', props.roomId]]
     .map(queryKey => client.invalidateQueries({ queryKey })))
   const mutation = useMutation({ mutationFn: (input: BookingInput) => bookingApi.create(input, memberId), retry: false, networkMode: 'always',
     onSuccess: async receipt => { props.onBooked(receipt); await invalidate() },
