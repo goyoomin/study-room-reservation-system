@@ -230,3 +230,53 @@ A06/A08/A10 실제 API 경합·전체 A11/A12 수용·운영 배포는 이번 �
 명령의 전체 인자·실행 시각·소스·종료 코드와 실패 증거는 로컬 작업 기록에 보관한다. 최종 커밋 필수 CI5개와 일반 설정 서버 전체 검사의 실제 실행은 PR21 검사 탭과 이슈20 최신 기록에서 확인한다. 상대 승인·전체 교차 HTTP 경합·A10·운영HTTPS/학교SSO/Windows 실기기·배포는 별도이며 초안을 유지한다.
 
 순차 재실행 UTC: 2026-12-24T15:57:04.105950+00:00 ~ 2026-12-24T16:00:03.242207+00:00.변경한 프론트 기능 소스는 위118cd19이고 이후는 문서 변경뿐이다.
+
+
+<!-- a07-room-admin-races-20261224 -->
+## 2026-12-24 CC05·CC06 실제 HTTP 경합
+
+실행자 송원진. 기준 HEAD `260bbe65aa7304fc0099042698dc24acd45aa87e`에 신규 `ReservationRoomAdminRaceTest`가 추가된 작업폴더에서 검사했다. 기준 SHA의 깨끗한 소스에 이미 테스트가 있었다고 표현하지 않는다. 최종 테스트 소스는 이 절을 추가한 커밋에 포함한다.
+제품 서비스·API·Flyway·의존성/lock·프론트·CI 설정은 기준 HEAD와 같다.
+
+### 대상과 검증 방식
+
+실제 USER/ADMIN 로그인·CSRF·CookieManager를 사용한 두 HTTP 요청으로 예약 생성과 룸 비활성화/정원4→1 변경을 경쟁시킨다. 각 변경의 선행 순서를 바꿔4개 시나리오를 각각3회 반복한다.
+고정 Clock은 `2027-01-05T00:00:00Z`, 예약은 서울10:00~11:00/4명이다. 방 생성도 실제 운영 HTTP201을 사용한다. 회원 seed와 테스트 전용 트리거는 외부 사용자 데이터가 없는 별도 Testcontainers DB에만 적용한다.
+
+선행 INSERT/UPDATE를 transaction advisory gate에서 정지한 뒤 `pg_blocking_pids`로 제어 PID→선행 요청 PID→후행 요청 PID의 실제 대기를 확인한다. 후행 쿼리는 rooms에 대한 `SELECT ... FOR UPDATE` 또는 `FOR NO KEY UPDATE`여야 하며 단순 UPDATE/FK 대기를 인정하지 않는다. 세 PID가 서로 다르고 두 HTTP 응답이 미완료인 동안 gate를 해제한다.
+최종 HTTP201/200/409 및 Problem 코드, 예약 수/소유자/시간/인원/ACTIVE, 룸 상태·정원, 본인 조회와 운영 감사 로그를 검증한다. 거절된 정원 변경은 룸 행 전체와 감사 수가 변경되지 않아야 한다.
+
+테스트 전용 룸 잠금 제한은15초, 제품 기본값3초는 불변이다. TRUNCATE 전 데이터소스 URL이 해당 컨테이너 URL과 같은지 확인하며, 제어 연결은 try-with-resources로 해제하고 종료 시 비동기 요청·HTTP client·트리거를 정리한다. 서비스 mocking이나 H2·순차 호출로 대체하지 않는다.
+
+### 실제 실행과 결과
+
+환경: Linux ARM64, Java21, Gradle Wrapper9.9.3, 개인 Rootless Docker29.6.2, PostgreSQL17.12 고정 이미지 `postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9`.
+각 Gradle 명령은 `--rerun-tasks --no-daemon --console plain --max-workers=1`와 `-Dorg.gradle.jvmargs=-Xmx256m -XX:MaxMetaspaceSize=192m -XX:ActiveProcessorCount=2`를 사용했다. 검사 프로세스만 CPU2·`JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Dspring.test.context.cache.maxSize=1'`로 제한했다.
+
+| 검사 | UTC 실행 구간 | 실제 결과 |
+|---|---|---|
+| 신규 클래스 전체 |16:16:21~16:16:55|12개 PASS, 실패/오류/skip0, exit0|
+| 룸 잠금 제거 변형 |16:18:05~16:18:46|비활성화 선행3회 모두 의도한 잠금 대기 관찰 실패, Gradle exit1|
+| 원본 복구 후 관련 회귀·bootJar |16:20:42~16:22:10|98개 PASS, 실패/오류/skip0, exit0|
+| 문서/API 계약 |16:22:10~16:22:12|PASS, exit0|
+| PR 경로 규칙 |16:22:12|7개 PASS, exit0|
+
+신규 focused 명령은 `./backend/gradlew -p backend test --tests com.studyroom.reservation.create.ReservationRoomAdminRaceTest`에 위 공통 옵션을 더했다.
+변형은 `RoomWriteLock`의 두 `PESSIMISTIC_WRITE`를 임시 `NONE`으로 바꾸고 `--tests com.studyroom.reservation.create.ReservationRoomAdminRaceTest.deactivationBeforeBooking`만 실행했다. XML3개 모두 동일한 실제 PG 잠금 대기 관찰 assertion 실패임을 확인했으며 환경/인증 실패를 기대 실패로 세지 않았다. `finally`에서 원본 바이트/SHA256 `e47490683ff05d4be98e2d72383bc62e8c01033c927663871a7390b3baa02cac`로 복구했다. 이 변형의 Gradle 실행을 성공으로 기록하지 않는다.
+
+복구 후 회귀 명령은 다음과 같다. 단위 및 실제 PostgreSQL/API를 포함한 관련98개이며 서버 전체 suite로 표현하지 않는다.
+
+```sh
+./backend/gradlew -p backend test \
+  --tests 'com.studyroom.room.admin.*' \
+  --tests 'com.studyroom.reservation.mine.*' \
+  --tests 'com.studyroom.reservation.cancel.*' \
+  --tests com.studyroom.reservation.create.ReservationCreateApiTest \
+  --tests com.studyroom.reservation.create.ReservationRoomAdminRaceTest \
+  bootJar --rerun-tasks --no-daemon --console plain --max-workers=1 \
+  '-Dorg.gradle.jvmargs=-Xmx256m -XX:MaxMetaspaceSize=192m -XX:ActiveProcessorCount=2'
+python3 scripts/validate_docs.py
+python3 -m unittest discover -s scripts/tests -v
+```
+
+이 단계는 테스트/문서 변경이므로 기존 화면 미리보기는 교체하지 않는다. 잠금 timeout/데드락503의 기존 검증·예약 취소/운영 제한의 다른 경합·운영HTTPS/실기기·전체 A11/A12 수용은 별도다. 문서 최종 검사와 새 HEAD 원격 CI의 전체 서버/프론트/Playwright 실제 실행은 PR21 검사 탭·이슈20 최신 결과에 기록한다. 사람 승인을 대신하지 않으며 PR21은 초안으로 유지한다.
