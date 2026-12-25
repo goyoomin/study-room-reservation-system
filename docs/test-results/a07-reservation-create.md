@@ -280,3 +280,21 @@ python3 -m unittest discover -s scripts/tests -v
 ```
 
 이 단계는 테스트/문서 변경이므로 기존 화면 미리보기는 교체하지 않는다. 잠금 timeout/데드락503의 기존 검증·예약 취소/운영 제한의 다른 경합·운영HTTPS/실기기·전체 A11/A12 수용은 별도다. 문서 최종 검사와 새 HEAD 원격 CI의 전체 서버/프론트/Playwright 실제 실행은 PR21 검사 탭·이슈20 최신 결과에 기록한다. 사람 승인을 대신하지 않으며 PR21은 초안으로 유지한다.
+
+
+## PR33 보완의 PR21 전파 검증 — 2026-12-25
+
+기준 부모 `5479848586f0781cb24c11e9de8c87503490059b`와 전파 코드 `af952b029fda84f5c07551454892218fee22ad3b`를 구분한다. PR33 `e07a2c1`의 원본 이력 및 그 이후의 선행 개인 PR 보완을 순차 merge했다. 기존 예약 시안에 있던 전체 예약 가능 기간의 시작·끝 연월은 유지하면서 유효한 선택 날짜의 연월 제목을 함께 표시한다. 날짜 버튼·직접 입력·다음/이전 날·빈 날짜 회귀와320/390/1440px 모의 화면에서 선택 제목 및 전체 기간을 확인한다. PR21 통합 중 기간만 유지했을 때 경계3개가 실패함을 먼저 확인했으며 원시 RED 로그를 보존한다.
+
+| 명령 | 실제 결과 |
+|---|---|
+| `npm ci` | fresh install exit0 |
+| `npm test -- --maxWorkers=1` | Node4 + Vitest85 PASS |
+| `npm run typecheck`, `npm run lint`, `npm run build` | 모두 exit0 |
+| `npm run test:browser -- --workers=1` | 모의 Playwright15개 PASS |
+| `python3 scripts/validate_docs.py` | exit0, 이 기록 추가 후 재검증 |
+| `python3 -m unittest discover -s scripts/tests -v` | PR 경로7개 PASS |
+
+프론트 명령은 `frontend/`, 그 외는 루트다. 실행 구간 `2026-12-25T19:37:48.456843+00:00` ~ `2026-12-25T19:38:40.310767+00:00`. Linux ARM64 Jupyter/CPU affinity2/브라우저 worker1로 순차 실행했다. 명령 배열·SHA·UTC·종료 코드·원시 로그는 로컬 `studyroom-pr33-propagation-20261225-evidence/pr21`에 보존한다. 로컬 실제 서버 브라우저와 서버 전체 suite는 기존 native thread/PID·Docker 자원 장애 이력 및 서버 코드 변경 없음에 따라 **NOT RUN**이다. 최종 동일 HEAD CI5에서 서버 전체/JAR·Compose·실제 Playwright17·모의15·Vitest85의 실제 단계와 로그를 별도로 확인한다. 과거 성공 기록을 이번 커밋 성공으로 소급하지 않는다. 최종 결과는 PR21 검사 탭과 이슈20에 기록한다.
+
+backend·API·스키마·의존성/lock·일반 예약 정책·라우터·인증 세션·실제 E2E 실행기/모바일 목록은 이 PR의 전파 전 부모와 같다. 기존 USER/ADMIN 예약·운영 제한 등 해당 기능의 실행 검사도 유지한다. 실행 중인 기존 미리보기 소스/JAR·계정과 사용자 초안을 보존하며 각 PR의 Draft/사람 검토 대기를 유지한다. 사람 승인·실제 dev 병합·전체 운영 수용·배포는 별도다.
