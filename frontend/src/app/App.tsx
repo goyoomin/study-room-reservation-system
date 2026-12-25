@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, Route, Routes } from 'react-router'
 import { AuthForm, AccountPage, AuthNavigation } from '../features/auth/AuthPages'
 import { RoomDetailPage } from '../features/rooms/RoomDetailPage'
+import { AdminReservationsPage } from '../features/admin/reservations/AdminReservationsPage'
 import { RoomListPage } from '../features/rooms/RoomListPage'
 import { RoomAdminPage } from '../features/admin/rooms/RoomAdminPage'
 import { useSession } from '../features/auth/session'
@@ -30,6 +31,7 @@ export function App() {
       <Route path="/rooms/:roomId" element={<RoomDetailPage />} />
       <Route path="/login" element={<AuthForm key="login" mode="login" />} />
       <Route path="/signup" element={<AuthForm key="signup" mode="signup" />} />
+      <Route path="/admin/reservations" element={<AdminReservationsPage />} />
       <Route path="/account" element={<AccountPage />} />
       <Route path="/my-reservations" element={<MyReservationSessionRoute detail={false} />} />
       <Route path="/my-reservations/:reservationId" element={<MyReservationSessionRoute detail />} />

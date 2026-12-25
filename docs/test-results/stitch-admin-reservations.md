@@ -1,0 +1,49 @@
+# A09 운영자 예약 현황 시안 적용 검증
+
+송원진 / 기준일 2026-12-23 UTC / PR23 초안. 실제 최종 검증과 원격 CI 결과를 확인하여 아래 기록을 갱신한다.
+
+## 범위
+
+시안12·13 PC/모바일의 운영 메뉴·필터·열 정렬 목록·카드·상세 패널을 적용한다. API에 있는 예약자·문자열ID·서울 시간·신청 인원·상태·생성/취소 시각만 표시한다. 원본 PR21·PR33과 실제 dev의 A06·A08을 통합한다. 시안 구현 기준 `57078e1` 이후에는 서버 제품/API/Flyway/의존성·lock을 변경하지 않는다. PR23 전체에는 기존 A09와 선행 A07 구현이 함께 포함된다. 담당·공통 파일 영향은 [협업 기록](../collaboration.md)에 구분한다.
+
+## 실제 실패와 보완
+
+- 초기 공통 인증 메뉴 충돌 정리의 괄호 누락으로 SSR 검사가 실패했다. 원본 함수와 A09 링크를 복원하고 기준선 전체 회귀를 통과한 뒤 merge했다. 협업 문서는 원시 충돌의 양쪽 모든 비어 있지 않은 행이 보존되는지 대조했다.
+- 새 내 예약 세션 재확인 경로가 화면 밖 A09 개인정보 캐시 정리를 건너뛰었다. 캐시 잔존 회귀를 실패시킨 뒤 두 훅의 취소·정리 절차를 통합했다. 기존 취소된 옛 인증 응답 보호도 유지한다.
+- 실제 브라우저에서 상세의 Tab 끝 초점이 문서로 이동하는 것을 확인했다. 두 닫기 버튼을 순환하도록 보완하고320·375·1440px에서 Tab/ESC·복귀·바깥 영역 닫기·내부 클릭 보존을 재검증했다.
+- 마지막 독립 검토1회: Critical0/Important2/Minor0. 생성 후 A08 목록키 누락과 취소 후 A09 목록키 불일치는30초 캐시 행동 회귀2개를 RED→GREEN으로 수정했다. 실제 생성→내 예약→취소→운영 현황 복귀 검사도 추가했다.
+- 첫 실제17 E2E는13성공/4실패였다. 새 검색 응답 대기 코드의 select 라벨 exact 조회와 A06 검사의 옛 가용성 제목이 각각 PC·모바일에서 실패했다. 현재 combobox 이름과 실제 화면 제목으로 보완하고 기존 API·DB·검색/페이지·룸 상태 단언을 유지했다.
+- jsdom의 dialog 메서드 부재, fixture 정리 순서, React Query 비동기 통지 대기, RTL에서 지원하지 않는 exact 옵션과 잘못된 실행 디렉터리의 도구 오류는 최종 성공과 구분해 보관한다. 미실행·실패를 성공으로 소급하지 않는다.
+
+- 최종 미리보기 시각 검사에서 검색 버튼 hover에 공통 스타일이 덮여 글자 대비1.05:1이 되는 것을 재현했다.320·375·1440px에서 대비4.5:1 이상 검사를 먼저 실패시킨 뒤 전용 hover 스타일로 보완했다.
+
+## 실행 결과
+
+환경: Linux ARM64, Java21, Node24.22.2, npm11.19.1, PostgreSQL17.12, Playwright1.65.2/Chromium, Jupyter 하위 경로. 검증기는 CPU2·Gradle worker1·Spring context cache1을 해당 검사 프로세스에만 적용했다. 기존 실행 서버를 중지하여 자원을 확보하지 않았다.
+
+| 실제 명령 | 소스·범위 | 결과 |
+|---|---|---|
+| `npm ci` | `687c002` | 성공 |
+| `npm test` | 같은 소스, Node4 + Vitest117 | 성공 |
+| `npm run typecheck`, `npm run lint`, `npm run build` | 같은 소스 | 모두 성공 |
+| `./backend/gradlew -p backend test --tests 'com.studyroom.room.admin.*' --tests 'com.studyroom.reservation.mine.*' --tests 'com.studyroom.reservation.cancel.*' --tests 'com.studyroom.admin.reservations.*' bootJar --rerun-tasks --no-daemon --console plain --max-workers=1` | `c724602`, 실제 PG 기능78개, 실패·오류·skip0 | exit0, 1분3초 |
+| `python3 backend/scripts/verify_auth_e2e.py` | `687c002`, 실제 PG·JAR·Vite·Chromium19개 | exit0, 1.8분 |
+| `npm run test:browser -- --workers=1` | 같은 소스, 모의20개 | exit0, 20.1초 |
+| `python3 scripts/validate_docs.py` | 현재 작업 문서 | exit0 |
+| `python3 -m unittest discover -s scripts/tests -v` | 기존 PR 경로7개 | exit0 |
+
+명령의 프론트 실행 위치는 `frontend/`, 그 외는 저장소 루트다. Gradle JVM은 `-Xmx256m -XX:MaxMetaspaceSize=192m -XX:ActiveProcessorCount=2`, 공통 Java 환경은 `-XX:ActiveProcessorCount=2 -Dspring.test.context.cache.maxSize=1`이었다. PostgreSQL78 검사는 서버 전체 suite 재실행이 아니다. 그 실행 이후 최종 소스까지 `backend/` 전체 diff가 비어 있음을 대조했고 최종 CI에서는 일반 서버 전체 검사를 별도로 확인한다.
+
+실제19 E2E에는 기존 인증·공개 룸·가용성·생성·A06·A08·A09의 PC/모바일과 새 생성→내 예약→취소→운영 현황 재진입2개가 포함된다. 마지막 예약 검증 전용룸은 ACTIVE2건·서로 다른 회원2명이고 중복 신청 추가 저장은 없었다. 새 통합 재진입 검사는 실제 POST201과 본인 취소, 같은 QueryClient의 목록 갱신을 확인한다.
+
+모의20개에는320/375/1440px 목록·native 상세 모달·Tab/ESC·초점 복구·바깥/내부 클릭, 최대길이·401 개인정보 제거,641/768/960px ADMIN 헤더, 기존 공개/인증/예약 시안과 룸 관리 회귀가 포함된다. 가상 응답에 대한 화면 검사를 실제 서버 검사로 표현하지 않는다.
+
+전체 실행 시각·SHA·원본 명령 배열·종료 코드는 로컬 `final-post-review/receipts.json`과 최초 PostgreSQL `first-integrated-run-failed/receipts.json`에 보관했다. 기능 코드 검증 소스는 `687c002d`이고 이후 문서 변경은 별도 커밋이다. 원래 실패 결과를 보존했으며 최종 문서 커밋의 원격 CI 결과는 PR23 검사 탭과 이슈22의 실행 기록에서 확인한다.
+
+## 남은 범위
+
+예약·취소·룸 변경·운영 제한의 전체 실제 HTTP 경합, 운영HTTPS·학교SSO·Windows 실기기·배포는 이번 검증 범위 밖이다. 비밀번호8자·최소인원·연장·웹푸시와 API 없는 시안 기능은 후속 작업이다. 원본PR21/33 선행 검토와PR23 사람 승인을 대신 완료로 기록하지 않는다.
+
+로컬 최종 실행 시각: 2026-12-23T01:48:27.302014+00:00 ~ 2026-12-23T01:51:33.323144+00:00.기능 검증 전체 SHA: `687c002d562862a1b3e299095f3c71d4d5c15248`.
+
+추가 hover 보완 후 `npm test` Node4+Vitest117·타입·린트·빌드와 모의20개(13.6초)를 다시 통과했다. 이 추가 실행은 `abc6b1f` 이후 hover CSS·대비 회귀·본 문서 변경 상태에서 실행했으며 시각은 2026-12-23T01:57:26.978598+00:00 ~ 2026-12-23T01:57:55.827789+00:00이다. 실제19개 기능 실행 소스687c002와 비교한 이후 제품 차이는 검색 hover CSS뿐이고, 최종 커밋의 실제19개 실행은 원격 CI에서 별도로 확인한다.

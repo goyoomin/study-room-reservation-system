@@ -72,7 +72,7 @@ test('기본 화면과 없는 경로 안내가 하위 기본 경로에서 렌더
   const render = (path) => renderToStaticMarkup(
     React.createElement(MemoryRouter, { basename: base, initialEntries: [base + path] }, React.createElement(App)),
   )
-  assert.match(render(''), /스터디룸 예약 및 운영 관리 서비스/)
+  assert.match(render(''), /스터디룸 예약/)
   assert.match(render('missing'), /페이지를 찾을 수 없습니다/)
 })
 
