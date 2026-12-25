@@ -102,3 +102,14 @@ python scripts/check_pr_source.py <PR-이벤트-JSON-경로>
 계약 검사에서 passwordConfirmation 정상 요청을 허용하고 이전 필드만 보낸 요청은 거절한다.
 예약 정원초과409/제한 시작시각/720시간·D08의 세부안에 양측 동의가 전달됐다. 해당 제품 경계 테스트는 아직 실행하지 않았다.
 A02에서 backend/frontend 빌드·테스트, 실제 DB/E2E가 준비되면 integration-test, A12에서 배포·복구 검증으로 확장한다.
+
+
+## 2026-12-24 CC05·CC06 실행 상태
+
+위 A01 표와 NOT RUN 표기는 설계 당시의 계획이다. 현재 CC05/CC06은
+[`ReservationRoomAdminRaceTest`](../backend/src/test/java/com/studyroom/reservation/create/ReservationRoomAdminRaceTest.java)에서
+실제 USER/ADMIN HTTP 두 요청·Testcontainers PostgreSQL·서로 다른 트랜잭션으로 실행했다.
+비활성화/정원 축소 각각의 선행 순서2종을3회씩 반복해12회를 검증한다. 제어 연결의 advisory gate와 `pg_blocking_pids`로 선행 쓰기 및 후행 룸 SELECT 잠금의 대기를 관찰한다.
+HTTP201/200/409·정확한 오류 코드·commit 후 예약/룸/감사 로그를 검사하며, 공통 잠금 제거 변형의 기대 실패도 확인한다.
+구체적인 성공/실패·시각·명령은 [A07 검증 기록](test-results/a07-reservation-create.md)의 같은 날짜 CC05·CC06 절을 따른다.
+다른 CC 항목과 운영 수용 전체가 완료됐다는 의미는 아니며 상대 검토·승인은 대기한다.
