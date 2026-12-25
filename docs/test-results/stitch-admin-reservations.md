@@ -47,3 +47,26 @@
 로컬 최종 실행 시각: 2026-12-23T01:48:27.302014+00:00 ~ 2026-12-23T01:51:33.323144+00:00.기능 검증 전체 SHA: `687c002d562862a1b3e299095f3c71d4d5c15248`.
 
 추가 hover 보완 후 `npm test` Node4+Vitest117·타입·린트·빌드와 모의20개(13.6초)를 다시 통과했다. 이 추가 실행은 `abc6b1f` 이후 hover CSS·대비 회귀·본 문서 변경 상태에서 실행했으며 시각은 2026-12-23T01:57:26.978598+00:00 ~ 2026-12-23T01:57:55.827789+00:00이다. 실제19개 기능 실행 소스687c002와 비교한 이후 제품 차이는 검색 hover CSS뿐이고, 최종 커밋의 실제19개 실행은 원격 CI에서 별도로 확인한다.
+
+
+## 2026-12-25 최신 A07·A10 통합 회귀
+
+기준 부모는 dev `f1f3077c7f210baff463cce8a7842a17565547b9`, 기존 A09 `e9ae5f94a51b00c3bb25c4aea336d6810913809a`, PR35 `2bb49b429df0c3d0d900912004b23585f72d2622`다. 통합 커밋 `cf303ddeac797c6192fdf2622f9af61077591be1` 이후 테스트 변경 상태에서 아래 명령을 실행했다. 최종 커밋 CI는 PR23 검사 탭과 이슈22에서 별도로 확인한다.
+
+기존 A09 ADMIN 헤더에 운영 제한 진입이 없음을 단위 회귀2개의 실패로 확인하고 링크를 통합했다. 첫 프론트 통합 실행은 Vitest125개 통과 후 타입 검사에서 RTL에 없는 `exact` 옵션으로 실패했다. 해당 테스트 옵션을 제거하고 아래 전체 검사를 재실행했다. 원래 실패 로그를 보존한다.
+
+| 명령 | 실제 결과 |
+|---|---|
+| `npm ci` | 통합 최초 실행 exit0 |
+| `npm test -- --maxWorkers=1` | Node4 + Vitest125 PASS |
+| `npm run typecheck`, `npm run lint`, `npm run build` | 모두 exit0 |
+| `./backend/gradlew -p backend test --tests com.studyroom.admin.reservations.AdminReservationApiTest --tests 'com.studyroom.closure.*' --tests com.studyroom.reservation.create.ReservationClosureRaceHttpTest bootJar --rerun-tasks --no-daemon --console plain --max-workers=1` | 실제 PostgreSQL59개, 실패·오류·skip0, exit0 |
+| `npm run test:browser -- --workers=1` | 모의 API Playwright20개 PASS |
+| `python3 scripts/validate_docs.py` | exit0, 문서 추가 후 다시 검증 |
+| `python3 -m unittest discover -s scripts/tests -v` | 기존 PR 경로7개 PASS |
+
+실행 구간 `2026-12-25T17:59:10.542032+00:00` ~ `2026-12-25T18:01:11.163038+00:00`. 프론트 명령은 `frontend/`, 그 외는 저장소 루트다. Jupyter Linux ARM64, CPU affinity2·브라우저 worker1·Spring test context cache1로 순차 실행했다. Gradle JVM `-Xmx256m -XX:MaxMetaspaceSize=192m -XX:ActiveProcessorCount=2`를 적용했다.59개는 A09·A10·CC04의 선택 검사이며 서버 전체 검사를 대신하지 않는다. 실행 명령 배열·UTC·SHA·실패는 로컬 `studyroom-a09-a10-sync-20261225-evidence`의 단계별 `receipts.json`/로그에 보존한다.
+
+실제 서버 Playwright는 로컬 **NOT RUN**이다. 이전 단계의 native thread/PID 고갈·Docker 중단을 재현하지 않도록 기존 미리보기는 보존하고 최종 동일 HEAD의 원격 CI에서 실제 전체 실행을 확인한다. 이번 실제 전체 예상은25개(PC·모바일의 기존 USER/ADMIN 예약 이동을 둘 다 유지), 모의20개다. 새 실제 검사는 같은 SPA에서 기존 가용 시간 선조회→운영 현황→1분 제한 등록→슬롯 차단/인접 허용→해제→슬롯 복원을 확인한다. 아직 실행하지 않은 실제 검사를 성공으로 기록하지 않는다.
+
+기존 이력의 API/서버/정책 불변 표기는 당시 시안 적용 범위다. 이번에는 PR35의 A07·A10 원본 서버/정책 이력도 포함하며 통합 자체에서 스키마·의존성·일반 예약 정책은 변경하지 않는다. 사람 승인·선행 PR 병합·운영 수용·배포는 별도다.

@@ -24,7 +24,7 @@ it.each(['/', '/admin/reservations'])('운영자 메뉴에서 운영 제한으�
   client.setQueryData(memberKey, admin)
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[pathname]}><AuthNavigation /></MemoryRouter></QueryClientProvider>)
   const menu = within(screen.getByRole('navigation', { name: '계정 메뉴' }))
-  expect(await menu.findByRole('link', { name: '운영 제한', exact: true })).toHaveAttribute('href', '/admin/closures')
+  expect(await menu.findByRole('link', { name: '운영 제한' })).toHaveAttribute('href', '/admin/closures')
   if (pathname === '/admin/reservations') {
     expect(menu.getByRole('link', { name: '이용자 화면으로' })).toHaveAttribute('href', '/')
   } else {
