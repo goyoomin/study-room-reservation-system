@@ -113,3 +113,11 @@ A02에서 backend/frontend 빌드·테스트, 실제 DB/E2E가 준비되면 inte
 HTTP201/200/409·정확한 오류 코드·commit 후 예약/룸/감사 로그를 검사하며, 공통 잠금 제거 변형의 기대 실패도 확인한다.
 구체적인 성공/실패·시각·명령은 [A07 검증 기록](test-results/a07-reservation-create.md)의 같은 날짜 CC05·CC06 절을 따른다.
 다른 CC 항목과 운영 수용 전체가 완료됐다는 의미는 아니며 상대 검토·승인은 대기한다.
+
+
+## 2026-12-25 CC04 예약 생성·운영 제한 정식 통합 회귀
+
+[`ReservationClosureRaceHttpTest`](../backend/src/test/java/com/studyroom/reservation/create/ReservationClosureRaceHttpTest.java)는 A07 PR21 `5479848`과 A10 PR34 `26c7c970`을 원본 이력으로 포함한 개인 통합 브랜치에서 실행한다. 실제 USER/ADMIN 로그인·세션·CSRF·HTTP 요청과 별도 PostgreSQL 트랜잭션을 사용한다.
+예약 INSERT 또는 제한 INSERT에 테스트 전용 transaction advisory gate를 걸고 제어 연결→선행 쓰기→후행 룸 SELECT 잠금의 세 PID와 쿼리를 관찰한다. 두 요청이 대기하는 것을 확인한 뒤 gate를 해제한다. 단순 FK/INSERT 대기·순차 호출을 공통 룸 잠금 증거로 세지 않는다.
+예약 선행 시 예약201/제한409 CLOSURE_CONFLICT, 제한 선행 시 제한201/예약409 RESERVATION_CONFLICT를 각각3회 검사한다. 최종 ACTIVE 교차 겹침0·저장된 구간·인원·소유자·감사·룸 행 불변을 함께 확인한다. 공통 잠금 제거 변형의 의도한 실패와 원본 복구도 검증한다.
+6회 및 기대 실패의 실제 명령·시각·소스와 후속 회귀 결과는 [A07 검증 기록](test-results/a07-reservation-create.md)의2026-12-25 절에 기록한다. 이 통합 브랜치의 자동 검증은 두 원본 PR의 사람 승인이나 실제 dev 병합을 대신하지 않는다.

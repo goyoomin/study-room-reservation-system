@@ -280,3 +280,34 @@ python3 -m unittest discover -s scripts/tests -v
 ```
 
 이 단계는 테스트/문서 변경이므로 기존 화면 미리보기는 교체하지 않는다. 잠금 timeout/데드락503의 기존 검증·예약 취소/운영 제한의 다른 경합·운영HTTPS/실기기·전체 A11/A12 수용은 별도다. 문서 최종 검사와 새 HEAD 원격 CI의 전체 서버/프론트/Playwright 실제 실행은 PR21 검사 탭·이슈20 최신 결과에 기록한다. 사람 승인을 대신하지 않으며 PR21은 초안으로 유지한다.
+
+
+<!-- a07-a10-http-races-20261225 -->
+## 2026-12-25 A07·A10 실제 HTTP 교차 경합
+
+실행자 송원진. 최신 dev `f1f3077`에서 A07 `5479848586f0781cb24c11e9de8c87503490059b`와 A10 `26c7c970c6f3b91169addaff37f8050b3fe20a14`를 원본 merge로 보존한 통합 기준은 `12395ab9654ceaf0009a8857b21e2c3427802d2a`다. 최초 검증 소스는 이 기준에 신규 테스트가 추가된 작업폴더이며 기준 SHA에 이미 테스트가 있었다고 표현하지 않는다.
+
+### 충돌·범위
+
+인증 메뉴·모바일 검사 목록·협업 문서3곳에서 예약 시안과 운영 제한의 양쪽 기능·검사를 유지했다. 협업 문서는 양쪽 부모와 이전5764의 모든 비어 있지 않은 행을 대조했다. 기존 PR21/34 출발 브랜치와 저자 기여·초안·승인 상태는 변경하지 않는다. 통합 기준 이후 제품 서비스/API/적용된 Flyway/의존성·lock은 바꾸지 않는다. 원본 A10의30분/30일 정책과 최신 운영자 재량 확대의 차이는 별도 후속이다.
+
+### 경합과 실패 검출력
+
+`ReservationClosureRaceHttpTest`는 실제 USER/ADMIN 로그인·세션·CSRF·별도 HTTP 요청/DB 트랜잭션을 사용한다. 예약은 서울10:00~11:00/4명, 제한은10:30~11:30/가상 점검이며 Clock은2027-01-05T00:00:00Z로 고정한다.
+예약 또는 제한 INSERT에 테스트 전용 advisory gate를 걸고 `pg_blocking_pids`로 제어 연결→선행 INSERT→후행 rooms SELECT FOR UPDATE/NO KEY UPDATE의 세 PID와 대기를 확인한다. 두 응답이 미완료이고 두 테이블 쓰기가 보이지 않는 동안 gate를 해제한다.
+예약 선행은201/제한409 CLOSURE_CONFLICT, 제한 선행은201/예약409 RESERVATION_CONFLICT다. 각3회 반복하며 정확한 응답·DB 구간/인원/소유자/상태·룸 행 불변·감사와 ACTIVE 교차 겹침0을 검증한다. 503을409 성공으로 세지 않는다. TRUNCATE 전 컨테이너 URL을 확인하고 제어 연결/요청/client/트리거를 정리한다. 테스트15초 잠금 제한은 제품 기본3초를 바꾸지 않는다.
+
+- focused 명령: `./backend/gradlew -p backend test --tests com.studyroom.reservation.create.ReservationClosureRaceHttpTest --rerun-tasks --no-daemon --console plain --max-workers=1 '-Dorg.gradle.jvmargs=-Xmx256m -XX:MaxMetaspaceSize=192m -XX:ActiveProcessorCount=2'`.
+- UTC 2026-12-25T05:36:51.152119+00:00 ~ 2026-12-25T05:37:21.337366+00:00:6개 PASS, 실패/오류/skip0, exit0.
+- RoomWriteLock의 두 PESSIMISTIC_WRITE를 임시 NONE으로 바꾸고 `--tests com.studyroom.reservation.create.ReservationClosureRaceHttpTest.bookingBeforeClosure`를 실행했다. UTC 2026-12-25T05:38:00.739912+00:00 ~ 2026-12-25T05:38:42.674130+00:00:3개 모두 의도한 실제 PG 잠금 대기 assertion 실패, Gradle exit1. 환경·인증 실패를 기대 실패로 세지 않았다.
+- `finally`에서 원본 바이트/SHA256 `e47490683ff05d4be98e2d72383bc62e8c01033c927663871a7390b3baa02cac`로 복구했고 src/main diff0을 확인했다. 임시 변형은 최종 커밋에 포함하지 않는다. 이후 회귀 결과는 아래 최종 실행 결과에 기록한다.
+
+검사 프로세스만 CPU2·Gradle worker1·heap256m/metaspace192m·`JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Dspring.test.context.cache.maxSize=1'`로 제한했다. 실제 PostgreSQL17.12 고정 이미지와 Java21/Gradle Wrapper를 사용하고 H2나 서비스 mock으로 대체하지 않았다. 로컬 전체 서버 suite는 이번에 실행하지 않으며 관련 회귀와 최종 원격 CI 전체 실행을 구분한다.
+
+### 관련 회귀와 초기 화면 실행
+
+복구 후 `--tests 'com.studyroom.reservation.create.*'`로 시간 정책을 포함한103개, 별도 JVM의 `--tests 'com.studyroom.closure.*' --tests 'com.studyroom.room.admin.*' --tests 'com.studyroom.reservation.mine.*' --tests 'com.studyroom.reservation.cancel.*'`로54개와 bootJar가 통과했다. 총157개·실패/오류/skip0이며 서버 전체 suite로 표현하지 않는다. 두 명령에 위 focused 공통 Gradle 옵션을 적용했다.
+`npm ci --no-fund`, `npm test -- --maxWorkers=1`, `npm run typecheck`, `npm run lint`, `npm run build`를 frontend에서 실행해 Node4+Vitest87·타입·린트·빌드가 통과했다.
+
+첫 실제 Playwright21개는7성공14실패/exit1이었다. 관리 명령의 spawnSync java EAGAIN, Docker CLI의 cgo pthread_create/SIGABRT, 이후 DB Connection refused와503이 확인됐다. 기존 별도 미리보기 DB도 같은 시각에 exited255/OOMfalse였으나 중단 주체/호스트 원인은 확정하지 않았다. 원시 로그와 실패 캡처를 보존하며 화면/제품 결함으로 단정하거나 전체 통과로 세지 않는다.
+Docker 응답 정상 확인 후 코드·단언·시간제한을 바꾸지 않고 테스트 전용 java 런처(동일 Java21 바이너리, ActiveProcessorCount2/UseSerialGC/Xmx384m)와 GOMAXPROCS1을 적용해 순차 재검증한다. 제품/CI 실행 설정은 변경하지 않는다. 재검증·독립 검토·원격 CI 결과는 후속 최종 실행 절에 구분한다.
