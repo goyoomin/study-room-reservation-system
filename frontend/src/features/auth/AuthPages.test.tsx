@@ -17,6 +17,22 @@ function setup(ui: React.ReactNode, data?: typeof member) {
 function fill(label: string, value: string) { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(authApi.me).mockResolvedValue(null) })
 
+it.each(['/', '/admin/reservations'])('운영자 메뉴에서 운영 제한으로 이동한다 (%s)', async pathname => {
+  const admin = { ...member, role: 'ADMIN' as const }
+  vi.mocked(authApi.me).mockResolvedValue(admin)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(memberKey, admin)
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[pathname]}><AuthNavigation /></MemoryRouter></QueryClientProvider>)
+  const menu = within(screen.getByRole('navigation', { name: '계정 메뉴' }))
+  expect(await menu.findByRole('link', { name: '운영 제한', exact: true })).toHaveAttribute('href', '/admin/closures')
+  if (pathname === '/admin/reservations') {
+    expect(menu.getByRole('link', { name: '이용자 화면으로' })).toHaveAttribute('href', '/')
+  } else {
+    expect(menu.getByRole('link', { name: '예약 현황' })).toHaveAttribute('href', '/admin/reservations')
+    expect(menu.getByRole('link', { name: '스터디룸 관리' })).toHaveAttribute('href', '/admin/rooms')
+  }
+})
+
 describe('인증 화면', () => {
   it('비밀번호 보기 전환은 입력을 보존하고 로그인 요청을 보내지 않는다', () => {
     setup(<AuthForm mode="login" />)
