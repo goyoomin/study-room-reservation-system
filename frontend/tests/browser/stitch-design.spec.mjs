@@ -22,10 +22,10 @@ for (const width of [320, 390, 1440]) {
           startAt: new Date(Date.parse(date + 'T00:00:00Z') + index * 30 * 60000).toISOString(),
           endAt: new Date(Date.parse(date + 'T00:00:00Z') + (index + 1) * 30 * 60000).toISOString(),
         })).filter((_slot, index) => ![4, 5, 8, 9].includes(index))
-        return route.fulfill({ json: { roomId: rooms[0].id, date, bookingPolicy, serverNow: '2027-01-04T23:00:00Z', slots } })
+        return route.fulfill({ json: { roomId: rooms[0].id, date, bookingPolicy, serverNow: '2026-12-24T23:00:00Z', slots } })
       }
       return route.fulfill({ json: url.pathname.endsWith('/' + rooms[0].id)
-        ? { ...rooms[0], bookingPolicy, serverNow: '2027-01-04T23:00:00Z' }
+        ? { ...rooms[0], bookingPolicy, serverNow: '2026-12-24T23:00:00Z' }
         : { content: rooms, page: 0, size: 20, totalElements: 4 } })
     })
     async function capture(name) {
@@ -48,8 +48,10 @@ for (const width of [320, 390, 1440]) {
     await capture('rooms')
     await page.getByRole('link', { name: /오크 룸/ }).click()
     await expect(page.getByRole('heading', { name: '오크 룸', exact: true })).toBeVisible()
-    await page.getByRole('button', { name: '2027-01-06 선택' }).click()
-    await expect(page.getByLabel('이용 날짜')).toHaveValue('2027-01-06')
+    await expect(page.getByText('2026년 12월', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: '2027-01-01 선택' }).click()
+    await expect(page.getByLabel('이용 날짜')).toHaveValue('2027-01-01')
+    await expect(page.getByText('2027년 1월', { exact: true })).toBeVisible()
     const selected = page.getByRole('button', { name: '10:00 ~ 10:30 이용 가능' })
     await selected.click()
     await selected.hover()

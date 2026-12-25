@@ -53,7 +53,7 @@ export function AvailabilityPanel({ roomId, bookingPolicy, serverNow, onReloadPo
     <div className="availability-card date-card">
     <h2>1. 이용 날짜 선택</h2>
     <div className="date-selection">
-      <div className="date-selection-heading"><strong>{monthFormatter.format(new Date(first + 'T12:00:00Z'))}</strong><span>오늘 포함 {bookingPolicy.bookingWindowDays}개 날짜</span></div>
+      <div className="date-selection-heading"><strong>{monthFormatter.format(new Date((valid ? date : first) + 'T12:00:00Z'))}</strong><span>오늘 포함 {bookingPolicy.bookingWindowDays}개 날짜</span></div>
       <div className="date-strip" aria-label="예약 날짜 선택">{dates.map(value => <button key={value} type="button" aria-pressed={date === value}
         aria-label={value + ' 선택'} onClick={() => chooseDate(value)}><span>{value === first ? '오늘' : dayFormatter.format(new Date(value + 'T12:00:00Z'))}</span><strong>{value.slice(5).replace('-', '.')}</strong></button>)}</div>
     </div>
