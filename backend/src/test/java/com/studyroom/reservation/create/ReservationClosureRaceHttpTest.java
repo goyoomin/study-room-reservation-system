@@ -109,8 +109,8 @@ class ReservationClosureRaceHttpTest {
         installGate(bookingFirst ? "reservations" : "closures", room);
         var bookingBody = Map.of("roomId", Long.toString(room), "startAt", "2027-01-05T10:00:00+09:00",
                 "endAt", "2027-01-05T11:00:00+09:00", "attendeeCount", 4);
-        var closureBody = Map.of("roomId", Long.toString(room), "startAt", "2027-01-05T10:30:00+09:00",
-                "endAt", "2027-01-05T11:30:00+09:00", "reason", "가상 점검");
+        var closureBody = Map.of("roomId", Long.toString(room), "startAt", "2027-01-05T10:05:00+09:00",
+                "endAt", "2027-01-05T10:06:00+09:00", "reason", "가상 점검");
         CompletableFuture<HttpResponse<String>> booking;
         CompletableFuture<HttpResponse<String>> closure;
         try (var control = rawConnection()) {
@@ -167,7 +167,7 @@ class ReservationClosureRaceHttpTest {
             assertThat(value(blocked, "$.createdBy")).isEqualTo(Long.toString(admin.id()));
             assertThat(jdbc.queryForObject("SELECT status FROM closures WHERE id=?", String.class, Long.parseLong(id))).isEqualTo("ACTIVE");
             assertThat(jdbc.queryForObject("SELECT reason FROM closures WHERE id=?", String.class, Long.parseLong(id))).isEqualTo("가상 점검");
-            assertTime("closures", id, "2027-01-05T01:30:00Z", "2027-01-05T02:30:00Z");
+            assertTime("closures", id, "2027-01-05T01:05:00Z", "2027-01-05T01:06:00Z");
             var audit = jdbc.queryForMap("SELECT actor_id,resource_id,actor_type FROM audit_logs WHERE action='CLOSURE_CREATED'");
             assertThat(((Number) audit.get("actor_id")).longValue()).isEqualTo(admin.id());
             assertThat(((Number) audit.get("resource_id")).longValue()).isEqualTo(Long.parseLong(id));
