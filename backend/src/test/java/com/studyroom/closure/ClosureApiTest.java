@@ -158,4 +158,29 @@ class ClosureApiTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs",Long.class)).isZero();
     }
 
+    @Test void shortPartialClosureBlocksOnlyOverlappingSlotAndReleaseRestoresIt() throws Exception {
+        String path = "/api/v1/rooms/" + room + "/availability?date=2027-01-02";
+        String id = create("2027-01-02T10:05:00+09:00", "2027-01-02T10:10:00+09:00");
+        var blocked = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+        var slots = JsonPath.<java.util.List<String>>read(blocked.getResponse().getContentAsString(), "$.slots[*].startAt");
+        assertThat(slots).doesNotContain("2027-01-02T01:00:00Z").contains("2027-01-02T01:30:00Z");
+        mvc.perform(delete("/api/v1/admin/closures/"+id).with(user(""+admin).roles("ADMIN")).with(csrf())).andExpect(status().isNoContent());
+        var reopened = mvc.perform(get(path)).andExpect(status().isOk()).andReturn();
+        assertThat(JsonPath.<java.util.List<String>>read(reopened.getResponse().getContentAsString(), "$.slots[*].startAt")).contains("2027-01-02T01:00:00Z");
+    }
+
+    @Test void acceptsLongerThanThirtyDaysAndRejectsSecondsAndNonFutureStart() throws Exception {
+        create("2027-01-02T10:05:00+09:00", "2027-03-03T10:06:00+09:00");
+        for (String body : java.util.List.of(
+                payload("2027-01-02T10:05:01+09:00", "2027-01-02T10:06:00+09:00"),
+                payload("2027-01-02T10:05:00+09:00", "2027-01-02T10:06:01+09:00"),
+                payload("2027-01-01T09:00:00+09:00", "2027-01-01T09:01:00+09:00"),
+                payload("2027-01-02T10:05:00+09:00", "2027-01-02T10:05:00+09:00"))) {
+            mvc.perform(post("/api/v1/admin/closures").with(user(""+admin).roles("ADMIN")).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM closures",Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE resource_type='CLOSURE'",Long.class)).isEqualTo(1);
+    }
+
 }

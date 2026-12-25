@@ -29,3 +29,13 @@
 - 프론트 `npm test`: Node 4건·Vitest 64건 성공. 타입·린트·빌드 성공. 기존과 동일한 lock 파일의 로컬 의존성을 재사용했다. 다른 탭에서 ADMIN 권한이 사라진 경우 서버 재확인 전 내용을 숨기고 이전 계정 제한 캐시를 제거하는 검증을 포함한다.
 - 실제 PostgreSQL·JAR·Jupyter 경로 Playwright 17건 성공(데스크톱/모바일 내 예약·관리 룸·운영 제한 포함). 기존 모의 API 반응형 검사 9건, OpenAPI/문서 검사 및 PR 경로 규칙 7건 성공. 실제와 모의 브라우저 결과를 구분한다.
 - A07 PR #21의 실제 생성과 제한 등록 경합은 기존 임시 결합에서만 확인했다. A07의 새 head 및 최종 dev 병합 후 정식 테스트에 반영해야 한다. PR 원격 CI·상대 리뷰는 미실행이다.
+
+## 운영 제한 분 단위 정책 변경 — 2026-12-25 UTC
+
+- 기준 A10 PR #34 head `26c7c970c6f3b91169addaff37f8050b3fe20a14` 위 정책 변경 작업 트리. 송원진의 자율 설정 제안에 대해 고유민이 분 단위와 최대30일 제한 해제를 선택했다. 새 변경의 상대 리뷰는 아직 확인되지 않았다.
+- 기존 정책에서 1분 구간·30일 초과 구간과 5분 부분 제한의 가용성 검사를 먼저 실행해 두 검사가 실패함을 확인했다. 서버의 30분 경계·최소30분·최대30일 조건을 제거하고 초·소수초가 0인 분 단위와 미래 시작·정방향 구간을 확인한다.
+- 실제 PostgreSQL API 검사에서 1분·30일 초과 제한 성공, 초·소수초·현재 시작·동일/역전 종료 거절, 5분의 부분 제한이 겹치는 30분 가용 슬롯만 차단되고 해제 후 복구되는 것을 확인했다. 일반 사용자 예약의 30분·3시간·14일 정책은 바꾸지 않았다.
+- `TESTCONTAINERS_RYUK_DISABLED=true JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Dspring.test.context.cache.maxSize=1' ./backend/gradlew -p backend clean test bootJar --no-daemon --console plain --max-workers=2`: 실제 PostgreSQL 239건 성공, 실패·오류·건너뜀 0. 최초 전체 실행은 별도 룸 테스트 컨테이너가 RootlessKit 포트 충돌로 시작하지 못해 229건 중 1건이 실패했고 전체 재실행이 성공했다. Ryuk 보조 컨테이너는 로컬 환경 문제로 비활성화했고 실제 DB를 대체하지 않았다.
+- 프론트 `npm test`: Node 4건·Vitest 64건, 타입·린트·프로덕션 빌드 성공. 기존과 동일한 lock 파일의 로컬 의존성을 재사용했다. 실제 PostgreSQL/JAR/Jupyter 경로 Playwright 17건 성공. 모바일·데스크톱에서 17:05~17:06 제한 등록·해제와 DB 경과 60초를 검증했다.
+- `python3 scripts/validate_docs.py`와 `python3 -m unittest discover -s scripts/tests -v`: 문서/API 검사와 PR 경로 규칙 7건 성공.
+- 별도 임시 공간에서 변경한 A10 서버와 A07 PR #21 `5479848586f0781cb24c11e9de8c87503490059b`의 백엔드만 결합했다. 10:00~11:00 예약과 일부만 겹치는 10:05~10:06 제한 등록을 실제 HTTP와 별도 PostgreSQL 연결로 경합시켜 양쪽 우선 순서 2건을 검증했다. 성공/409·최종 예약/제한·감사 및 활성 교차 겹침 0을 확인했다. 이 테스트는 PR 정식 코드에 포함되지 않았으며 A07 병합 후 다시 추가하고 최종 통합본에서 검증해야 한다.

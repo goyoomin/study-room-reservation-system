@@ -4,6 +4,7 @@ import { adminRoomApi } from '../rooms/api'
 import { closureApi, ClosureApiError, type Closure } from './api'
 import './closures.css'
 
+const seoulTime = (value: string) => `${value.length === 16 ? `${value}:00` : value}+09:00`
 const format = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' })
 function message(error: unknown) {
   if (!(error instanceof ClosureApiError)) return '요청을 처리하지 못했습니다. 다시 시도해 주세요.'
@@ -25,7 +26,7 @@ export function ClosuresPage({ memberId }: { memberId: string }) {
   const rooms = useQuery({ queryKey: ['admin-rooms', roomPage], queryFn: ({ signal }) => adminRoomApi.list(roomPage, signal), retry: false })
   const list = useQuery({ queryKey: ['admin-closures', memberId, page, status], queryFn: ({ signal }) => closureApi.list(page, status, signal), retry: false })
   async function refresh() { await Promise.all(['admin-closures', 'availability', 'admin-reservations', 'my-reservations'].map(key => client.invalidateQueries({ queryKey: [key] }))) }
-  const create = useMutation({ mutationFn: () => closureApi.create({ roomId, startAt: `${start}:00+09:00`, endAt: `${end}:00+09:00`, reason }), retry: false,
+  const create = useMutation({ mutationFn: () => closureApi.create({ roomId, startAt: seoulTime(start), endAt: seoulTime(end), reason }), retry: false,
     onSuccess: async () => { setStart(''); setEnd(''); setReason(''); setPage(0); await refresh() }, onSettled: () => { submitting.current = false } })
   const release = useMutation({ mutationFn: (id: string) => closureApi.release(id), retry: false,
     onSuccess: async () => { setConfirm(null); await refresh() }, onSettled: () => { submitting.current = false } })
@@ -39,10 +40,10 @@ export function ClosuresPage({ memberId }: { memberId: string }) {
           <option value="">스터디룸 선택</option>{rooms.data.content.filter(r => r.status === 'ACTIVE').map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
           {roomId && !rooms.data.content.some(r => r.id === roomId && r.status === 'ACTIVE') && <option value={roomId}>선택한 룸 ID {roomId}</option>}
         </select>
-        <label htmlFor="closure-start">시작 시각 (한국 시간)</label><input id="closure-start" type="datetime-local" step="1800" value={start} required onChange={e => setStart(e.target.value)} />
-        <label htmlFor="closure-end">종료 시각 (한국 시간)</label><input id="closure-end" type="datetime-local" step="1800" value={end} required onChange={e => setEnd(e.target.value)} />
+        <label htmlFor="closure-start">시작 시각 (한국 시간)</label><input id="closure-start" type="datetime-local" step="60" value={start} required onChange={e => setStart(e.target.value)} />
+        <label htmlFor="closure-end">종료 시각 (한국 시간)</label><input id="closure-end" type="datetime-local" step="60" value={end} required onChange={e => setEnd(e.target.value)} />
         <label htmlFor="closure-reason">제한 사유</label><textarea id="closure-reason" value={reason} required onChange={e => setReason(e.target.value)} />
-        <p>30분 단위, 최소 30분부터 최대 30일입니다. 기존 예약과 겹치면 등록할 수 없습니다.</p>
+        <p>분 단위로 시간을 설정할 수 있습니다. 시작은 현재보다 미래, 종료는 시작보다 나중이어야 합니다. 기존 예약과 겹치면 등록할 수 없습니다.</p>
         {create.isError && <p role="alert">{message(create.error)}</p>}<button type="submit">{create.isPending ? '등록 중…' : '제한 등록'}</button>
       </fieldset></form><nav aria-label="스터디룸 선택 페이지"><button disabled={roomPage === 0} onClick={() => setRoomPage(roomPage - 1)}>이전 룸</button>{' '}
         <span>{roomPage + 1} 페이지</span>{' '}<button disabled={(roomPage + 1) * rooms.data.size >= rooms.data.totalElements} onClick={() => setRoomPage(roomPage + 1)}>다음 룸</button></nav></>}

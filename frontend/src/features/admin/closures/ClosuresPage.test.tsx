@@ -16,10 +16,10 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 it('한국 시간으로 제한을 등록하고 가용성 캐시를 무효화한다', async () => {
   vi.mocked(closureApi.create).mockResolvedValue(closure); const client = setup(); client.setQueryData(['availability','1','2027-01-05'],{})
   await screen.findByRole('option', { name:'가상 룸' }); fireEvent.change(screen.getByLabelText('스터디룸'), { target:{ value:'1' } })
-  fireEvent.change(screen.getByLabelText('시작 시각 (한국 시간)'), { target:{ value:'2027-01-05T10:00' } })
-  fireEvent.change(screen.getByLabelText('종료 시각 (한국 시간)'), { target:{ value:'2027-01-05T11:00' } })
+  fireEvent.change(screen.getByLabelText('시작 시각 (한국 시간)'), { target:{ value:'2027-01-05T10:05' } })
+  fireEvent.change(screen.getByLabelText('종료 시각 (한국 시간)'), { target:{ value:'2027-01-05T10:06' } })
   fireEvent.change(screen.getByLabelText('제한 사유'), { target:{ value:'청소' } }); fireEvent.click(screen.getByRole('button', { name:'제한 등록' }))
-  await waitFor(() => expect(closureApi.create).toHaveBeenCalledWith({ roomId:'1', startAt:'2027-01-05T10:00:00+09:00', endAt:'2027-01-05T11:00:00+09:00', reason:'청소' }))
+  await waitFor(() => expect(closureApi.create).toHaveBeenCalledWith({ roomId:'1', startAt:'2027-01-05T10:05:00+09:00', endAt:'2027-01-05T10:06:00+09:00', reason:'청소' }))
   await waitFor(() => expect(client.getQueryState(['availability','1','2027-01-05'])?.isInvalidated).toBe(true))
 })
 it('명시적 확인 전에는 해제하지 않고 실패 사유를 표시한다', async () => {
