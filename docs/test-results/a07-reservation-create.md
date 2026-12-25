@@ -371,3 +371,20 @@ focused6개는 UTC 2026-12-25T05:54:23.671678+00:00 ~ 2026-12-25T05:54:53.372185
 현재 제품/테스트 검토 소스는 `f49559eb42860077c8021fe556ec8bd93addbc1d`다. 그 전 최신 focused/related 실행은9a8890d와 변경된 테스트 작업폴더, 이후 프론트/브라우저 실행은 영수증의 SHA를 따른다. 이 문서의 최종 결과 추가로 제품·테스트를 바꾸지 않는다. 원본 PR21/34의 사람 승인·실제 병합과 운영 수용은 별도다.
 
 최신 소스 f49559e의 읽기 전용 후속 검토에서도 Critical0/Important0/Minor0이었다. 정책 원본의 서버/UI/API/테스트 일치와 최신 focused6·변형3·관련160·프론트87·모의15·문서 결과를 대조했고, 실제 화면12성공9실패는 BLOCKED·원격CI 대기로 구분했다. 이전 정책확대 WATCH는 D15 반영으로 해소됐으며 사람 승인·최종 병합/운영 수용은 별도다. 후속 변경은 이 실행 결과 문서뿐이고 제품/테스트는 f49559e와 동일하다.
+
+## PR33 보완의 PR21 전파 검증 — 2026-12-25
+
+기준 부모 `5479848586f0781cb24c11e9de8c87503490059b`와 전파 코드 `af952b029fda84f5c07551454892218fee22ad3b`를 구분한다. PR33 `e07a2c1`의 원본 이력 및 그 이후의 선행 개인 PR 보완을 순차 merge했다. 기존 예약 시안에 있던 전체 예약 가능 기간의 시작·끝 연월은 유지하면서 유효한 선택 날짜의 연월 제목을 함께 표시한다. 날짜 버튼·직접 입력·다음/이전 날·빈 날짜 회귀와320/390/1440px 모의 화면에서 선택 제목 및 전체 기간을 확인한다. PR21 통합 중 기간만 유지했을 때 경계3개가 실패함을 먼저 확인했으며 원시 RED 로그를 보존한다.
+
+| 명령 | 실제 결과 |
+|---|---|
+| `npm ci` | fresh install exit0 |
+| `npm test -- --maxWorkers=1` | Node4 + Vitest85 PASS |
+| `npm run typecheck`, `npm run lint`, `npm run build` | 모두 exit0 |
+| `npm run test:browser -- --workers=1` | 모의 Playwright15개 PASS |
+| `python3 scripts/validate_docs.py` | exit0, 이 기록 추가 후 재검증 |
+| `python3 -m unittest discover -s scripts/tests -v` | PR 경로7개 PASS |
+
+프론트 명령은 `frontend/`, 그 외는 루트다. 실행 구간 `2026-12-25T19:37:48.456843+00:00` ~ `2026-12-25T19:38:40.310767+00:00`. Linux ARM64 Jupyter/CPU affinity2/브라우저 worker1로 순차 실행했다. 명령 배열·SHA·UTC·종료 코드·원시 로그는 로컬 `studyroom-pr33-propagation-20261225-evidence/pr21`에 보존한다. 로컬 실제 서버 브라우저와 서버 전체 suite는 기존 native thread/PID·Docker 자원 장애 이력 및 서버 코드 변경 없음에 따라 **NOT RUN**이다. 최종 동일 HEAD CI5에서 서버 전체/JAR·Compose·실제 Playwright17·모의15·Vitest85의 실제 단계와 로그를 별도로 확인한다. 과거 성공 기록을 이번 커밋 성공으로 소급하지 않는다. 최종 결과는 PR21 검사 탭과 이슈20에 기록한다.
+
+backend·API·스키마·의존성/lock·일반 예약 정책·라우터·인증 세션·실제 E2E 실행기/모바일 목록은 이 PR의 전파 전 부모와 같다. 기존 USER/ADMIN 예약·운영 제한 등 해당 기능의 실행 검사도 유지한다. 실행 중인 기존 미리보기 소스/JAR·계정과 사용자 초안을 보존하며 각 PR의 Draft/사람 검토 대기를 유지한다. 사람 승인·실제 dev 병합·전체 운영 수용·배포는 별도다.
