@@ -70,3 +70,21 @@
 실제 서버 Playwright는 로컬 **NOT RUN**이다. 이전 단계의 native thread/PID 고갈·Docker 중단을 재현하지 않도록 기존 미리보기는 보존하고 최종 동일 HEAD의 원격 CI에서 실제 전체 실행을 확인한다. 이번 실제 전체 예상은25개(PC·모바일의 기존 USER/ADMIN 예약 이동을 둘 다 유지), 모의20개다. 새 실제 검사는 같은 SPA에서 기존 가용 시간 선조회→운영 현황→1분 제한 등록→슬롯 차단/인접 허용→해제→슬롯 복원을 확인한다. 아직 실행하지 않은 실제 검사를 성공으로 기록하지 않는다.
 
 기존 이력의 API/서버/정책 불변 표기는 당시 시안 적용 범위다. 이번에는 PR35의 A07·A10 원본 서버/정책 이력도 포함하며 통합 자체에서 스키마·의존성·일반 예약 정책은 변경하지 않는다. 사람 승인·선행 PR 병합·운영 수용·배포는 별도다.
+
+
+## PR33 보완의 PR23 전파 검증 — 2026-12-25
+
+기준 부모 `90cfa2178bfad96c981ab7a5a7933a939c8423ec`와 전파 코드 `e3dd840984d65fc2d0e0a89c901fa821a28d996c`를 구분한다. PR33 `e07a2c1`의 원본 이력 및 그 이후의 선행 개인 PR 보완을 순차 merge했다. 기존 예약 시안에 있던 전체 예약 가능 기간의 시작·끝 연월은 유지하면서 유효한 선택 날짜의 연월 제목을 함께 표시한다. 날짜 버튼·직접 입력·다음/이전 날·빈 날짜 회귀와320/390/1440px 모의 화면에서 선택 제목 및 전체 기간을 확인한다. PR21 통합 중 기간만 유지했을 때 경계3개가 실패함을 먼저 확인했으며 원시 RED 로그를 보존한다.
+
+| 명령 | 실제 결과 |
+|---|---|
+| `npm ci` | fresh install exit0 |
+| `npm test -- --maxWorkers=1` | Node4 + Vitest129 PASS |
+| `npm run typecheck`, `npm run lint`, `npm run build` | 모두 exit0 |
+| `npm run test:browser -- --workers=1` | 모의 Playwright20개 PASS |
+| `python3 scripts/validate_docs.py` | exit0, 이 기록 추가 후 재검증 |
+| `python3 -m unittest discover -s scripts/tests -v` | PR 경로7개 PASS |
+
+프론트 명령은 `frontend/`, 그 외는 루트다. 실행 구간 `2026-12-25T19:40:37.732722+00:00` ~ `2026-12-25T19:41:39.737367+00:00`. Linux ARM64 Jupyter/CPU affinity2/브라우저 worker1로 순차 실행했다. 명령 배열·SHA·UTC·종료 코드·원시 로그는 로컬 `studyroom-pr33-propagation-20261225-evidence/pr23`에 보존한다. 로컬 실제 서버 브라우저와 서버 전체 suite는 기존 native thread/PID·Docker 자원 장애 이력 및 서버 코드 변경 없음에 따라 **NOT RUN**이다. 최종 동일 HEAD CI5에서 서버 전체/JAR·Compose·실제 Playwright25·모의20·Vitest129의 실제 단계와 로그를 별도로 확인한다. 과거 성공 기록을 이번 커밋 성공으로 소급하지 않는다. 최종 결과는 PR23 검사 탭과 이슈22에 기록한다.
+
+backend·API·스키마·의존성/lock·일반 예약 정책·라우터·인증 세션·실제 E2E 실행기/모바일 목록은 이 PR의 전파 전 부모와 같다. 기존 USER/ADMIN 예약·운영 제한 등 해당 기능의 실행 검사도 유지한다. 실행 중인 기존 미리보기 소스/JAR·계정과 사용자 초안을 보존하며 각 PR의 Draft/사람 검토 대기를 유지한다. 사람 승인·실제 dev 병합·전체 운영 수용·배포는 별도다.
