@@ -198,3 +198,176 @@ Gradle10 예정 제거·JVM CDS·색상 환경 경고는 로그에 보존한다.
 PR10/12/17/19는 실제 dev 병합 완료다. PR21은 상대 검토·승인과 A06 실제 상태/정원 변경 HTTP 경합 등 후속 통합 확인을 위해 초안으로 유지한다.
 A06/A08/A10 실제 API 경합·전체 A11/A12 수용·운영 배포는 이번 동기화에서 실행하지 않았다. 기존 미리보기 소스·계정·다른 작업폴더·루트 미커밋은 보존한다.
 최종 문서 커밋에서 명세/문서 검사를 다시 실행하고, 개인 출발 브랜치에 일반 push한 뒤 동일 head CI5와 실제 단계/로그 결과를 PR21 및 이슈20에 기록한다. 새 독립 리뷰·자기 승인·PR병합·운영 배포를 수행했다고 기록하지 않는다.
+
+
+<!-- pr21-dev-integration-20261224 -->
+## 2026-12-24 A06·A08 병합 후 최신 dev 통합
+
+기능 검증 소스 `118cd196bacafc7ea7707be25f82824191b45a13`. 최신 dev `f1f3077`에서 새 개인 브랜치를 만들고 기존 PR21 `e8a950f`를 원본 merge `d5abcbe`로 통합했다. 기존 예약·운영 미리보기 소스와 계정은 작업 중 보존한다. 별도 source worktree에서만 수정하고 이전 커밋의 검증을 현재 결과로 소급하지 않는다.
+
+공통 인증 메뉴·모바일 설정·협업 문서3곳을 해결해 예약 시안·룸 관리·내 예약의 실제 경로와 단일 QueryClientProvider·세션 가드를 유지했다. 양쪽 부모와 이전5764 협업 문서의 모든 비어 있지 않은 행이 보존되는지 대조했다. 서버 제품·API·의존성 버전/lock·Flyway는 양쪽 원본 그대로이며 새로 변경하지 않았다. A09의 화면/API는 가져오지 않았다.
+
+### 실패 재현과 보완
+
+생성 성공 뒤 빈 내 예약 목록이30초 캐시로 재사용되는 회귀를 추가해 실제 새 예약 ID 대신 빈 배열이 읽히는 실패를 확인했다. `['my-reservations', memberId]`를 무효화하도록 수정한 뒤 전체 프론트 검사를 통과했다. A06 실제 브라우저 회귀의 옛 제목 선택자는 통합된 시안 제목으로 맞추고 기존 서버·DB 단언을 유지했다. 같은 사용자 세션에서 빈 내 예약→생성201→내 예약 상세→취소→취소 상태 GET200→가용 슬롯 복원을 PC·모바일로 검증한다.
+
+첫 로컬 서버 실행은67개 중62성공/5실패였다. 예약 생성45개는 통과했으나 이후 Docker 소켓 소실과 DB 연결 EOF로 일부 테스트와 컨테이너 초기화가 실패했다. 같은 시점의 추가 Java 버전 확인 명령도 VM 스레드 EAGAIN으로 실패했으므로 환경 확인 성공으로 기록하지 않는다. cgroup OOM kill은0이었지만 중단의 호출 주체와 근본 원인은 확정하지 않았다. 원시 로그·XML을 보존했다.
+
+개인 Docker 소켓 연결과 서버29.6.2 응답이 다시 정상임을 확인한 뒤 코드 변경 없이 순차 재실행했다. 로컬 DB 검사가 다시 성공했다고 해서 호스트 환경의 중단 원인을 해결했다고 판단하지 않는다. 호스트 서비스 재시작·기존 서버 중지로 자원을 확보하거나 실패 테스트를 건너뛰지 않았다.
+
+### 실행 결과
+
+- Linux ARM64, Java21, Node24.22.2, 고정 PostgreSQL17.12, Gradle Wrapper, Playwright/Chromium.
+- 기준선 최신 dev: fresh npm ci, Node4+Vitest58·타입·린트·빌드 성공.
+- 통합 후 기존80개 회귀 성공, 캐시 보완 후 Node4+Vitest81·타입·린트·빌드 성공.
+- 서버 재실행: `./backend/gradlew -p backend test --tests 'com.studyroom.room.admin.*' --tests 'com.studyroom.reservation.mine.*' --tests 'com.studyroom.reservation.cancel.*' --tests 'com.studyroom.reservation.create.ReservationCreateApiTest' bootJar --rerun-tasks --no-daemon --console plain --max-workers=1`. 단위 및 실제 PostgreSQL/API를 포함한86개, 실패·오류·skip0. 서버 전체 suite 재실행으로 표현하지 않는다.
+- 해당 검사 프로세스만 CPU2·Gradle worker1·`JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Dspring.test.context.cache.maxSize=1'`·Gradle heap256m/metaspace192m을 사용했다.
+- `python3 backend/scripts/verify_auth_e2e.py`: 실제PG·실행JAR·Jupyter 경로 Vite·Chromium17개 성공(1.2분), 예약 전용룸 최종ACTIVE2건·서로 다른 회원2명·중복 신청 추가 저장 없음.
+- `npm run test:browser -- --workers=1`: 모의 브라우저15개 성공. 실제 서버 검사로 표현하지 않는다.
+- `python3 scripts/validate_docs.py`, `python3 -m unittest discover -s scripts/tests -v`: 문서/API 계약·PR 경로7개 성공.
+- 추가 독립 리뷰 agent를 파견한 것으로 기록하지 않는다. 충돌의 양쪽 원문·공통 라우트·권한·현재 Query 키를 직접 대조하고 실행 검증했다.
+
+명령의 전체 인자·실행 시각·소스·종료 코드와 실패 증거는 로컬 작업 기록에 보관한다. 최종 커밋 필수 CI5개와 일반 설정 서버 전체 검사의 실제 실행은 PR21 검사 탭과 이슈20 최신 기록에서 확인한다. 상대 승인·전체 교차 HTTP 경합·A10·운영HTTPS/학교SSO/Windows 실기기·배포는 별도이며 초안을 유지한다.
+
+순차 재실행 UTC: 2026-12-24T15:57:04.105950+00:00 ~ 2026-12-24T16:00:03.242207+00:00.변경한 프론트 기능 소스는 위118cd19이고 이후는 문서 변경뿐이다.
+
+
+<!-- a07-room-admin-races-20261224 -->
+## 2026-12-24 CC05·CC06 실제 HTTP 경합
+
+실행자 송원진. 기준 HEAD `260bbe65aa7304fc0099042698dc24acd45aa87e`에 신규 `ReservationRoomAdminRaceTest`가 추가된 작업폴더에서 검사했다. 기준 SHA의 깨끗한 소스에 이미 테스트가 있었다고 표현하지 않는다. 최종 테스트 소스는 이 절을 추가한 커밋에 포함한다.
+제품 서비스·API·Flyway·의존성/lock·프론트·CI 설정은 기준 HEAD와 같다.
+
+### 대상과 검증 방식
+
+실제 USER/ADMIN 로그인·CSRF·CookieManager를 사용한 두 HTTP 요청으로 예약 생성과 룸 비활성화/정원4→1 변경을 경쟁시킨다. 각 변경의 선행 순서를 바꿔4개 시나리오를 각각3회 반복한다.
+고정 Clock은 `2027-01-05T00:00:00Z`, 예약은 서울10:00~11:00/4명이다. 방 생성도 실제 운영 HTTP201을 사용한다. 회원 seed와 테스트 전용 트리거는 외부 사용자 데이터가 없는 별도 Testcontainers DB에만 적용한다.
+
+선행 INSERT/UPDATE를 transaction advisory gate에서 정지한 뒤 `pg_blocking_pids`로 제어 PID→선행 요청 PID→후행 요청 PID의 실제 대기를 확인한다. 후행 쿼리는 rooms에 대한 `SELECT ... FOR UPDATE` 또는 `FOR NO KEY UPDATE`여야 하며 단순 UPDATE/FK 대기를 인정하지 않는다. 세 PID가 서로 다르고 두 HTTP 응답이 미완료인 동안 gate를 해제한다.
+최종 HTTP201/200/409 및 Problem 코드, 예약 수/소유자/시간/인원/ACTIVE, 룸 상태·정원, 본인 조회와 운영 감사 로그를 검증한다. 거절된 정원 변경은 룸 행 전체와 감사 수가 변경되지 않아야 한다.
+
+테스트 전용 룸 잠금 제한은15초, 제품 기본값3초는 불변이다. TRUNCATE 전 데이터소스 URL이 해당 컨테이너 URL과 같은지 확인하며, 제어 연결은 try-with-resources로 해제하고 종료 시 비동기 요청·HTTP client·트리거를 정리한다. 서비스 mocking이나 H2·순차 호출로 대체하지 않는다.
+
+### 실제 실행과 결과
+
+환경: Linux ARM64, Java21, Gradle Wrapper9.9.3, 개인 Rootless Docker29.6.2, PostgreSQL17.12 고정 이미지 `postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9`.
+각 Gradle 명령은 `--rerun-tasks --no-daemon --console plain --max-workers=1`와 `-Dorg.gradle.jvmargs=-Xmx256m -XX:MaxMetaspaceSize=192m -XX:ActiveProcessorCount=2`를 사용했다. 검사 프로세스만 CPU2·`JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Dspring.test.context.cache.maxSize=1'`로 제한했다.
+
+| 검사 | UTC 실행 구간 | 실제 결과 |
+|---|---|---|
+| 신규 클래스 전체 |16:16:21~16:16:55|12개 PASS, 실패/오류/skip0, exit0|
+| 룸 잠금 제거 변형 |16:18:05~16:18:46|비활성화 선행3회 모두 의도한 잠금 대기 관찰 실패, Gradle exit1|
+| 원본 복구 후 관련 회귀·bootJar |16:20:42~16:22:10|98개 PASS, 실패/오류/skip0, exit0|
+| 문서/API 계약 |16:22:10~16:22:12|PASS, exit0|
+| PR 경로 규칙 |16:22:12|7개 PASS, exit0|
+
+신규 focused 명령은 `./backend/gradlew -p backend test --tests com.studyroom.reservation.create.ReservationRoomAdminRaceTest`에 위 공통 옵션을 더했다.
+변형은 `RoomWriteLock`의 두 `PESSIMISTIC_WRITE`를 임시 `NONE`으로 바꾸고 `--tests com.studyroom.reservation.create.ReservationRoomAdminRaceTest.deactivationBeforeBooking`만 실행했다. XML3개 모두 동일한 실제 PG 잠금 대기 관찰 assertion 실패임을 확인했으며 환경/인증 실패를 기대 실패로 세지 않았다. `finally`에서 원본 바이트/SHA256 `e47490683ff05d4be98e2d72383bc62e8c01033c927663871a7390b3baa02cac`로 복구했다. 이 변형의 Gradle 실행을 성공으로 기록하지 않는다.
+
+복구 후 회귀 명령은 다음과 같다. 단위 및 실제 PostgreSQL/API를 포함한 관련98개이며 서버 전체 suite로 표현하지 않는다.
+
+```sh
+./backend/gradlew -p backend test \
+  --tests 'com.studyroom.room.admin.*' \
+  --tests 'com.studyroom.reservation.mine.*' \
+  --tests 'com.studyroom.reservation.cancel.*' \
+  --tests com.studyroom.reservation.create.ReservationCreateApiTest \
+  --tests com.studyroom.reservation.create.ReservationRoomAdminRaceTest \
+  bootJar --rerun-tasks --no-daemon --console plain --max-workers=1 \
+  '-Dorg.gradle.jvmargs=-Xmx256m -XX:MaxMetaspaceSize=192m -XX:ActiveProcessorCount=2'
+python3 scripts/validate_docs.py
+python3 -m unittest discover -s scripts/tests -v
+```
+
+이 단계는 테스트/문서 변경이므로 기존 화면 미리보기는 교체하지 않는다. 잠금 timeout/데드락503의 기존 검증·예약 취소/운영 제한의 다른 경합·운영HTTPS/실기기·전체 A11/A12 수용은 별도다. 문서 최종 검사와 새 HEAD 원격 CI의 전체 서버/프론트/Playwright 실제 실행은 PR21 검사 탭·이슈20 최신 결과에 기록한다. 사람 승인을 대신하지 않으며 PR21은 초안으로 유지한다.
+
+
+<!-- a07-a10-http-races-20261225 -->
+## 2026-12-25 A07·A10 실제 HTTP 교차 경합
+
+실행자 송원진. 최신 dev `f1f3077`에서 A07 `5479848586f0781cb24c11e9de8c87503490059b`와 A10 `26c7c970c6f3b91169addaff37f8050b3fe20a14`를 원본 merge로 보존한 통합 기준은 `12395ab9654ceaf0009a8857b21e2c3427802d2a`다. 최초 검증 소스는 이 기준에 신규 테스트가 추가된 작업폴더이며 기준 SHA에 이미 테스트가 있었다고 표현하지 않는다.
+
+### 충돌·범위
+
+인증 메뉴·모바일 검사 목록·협업 문서3곳에서 예약 시안과 운영 제한의 양쪽 기능·검사를 유지했다. 협업 문서는 양쪽 부모와 이전5764의 모든 비어 있지 않은 행을 대조했다. 기존 PR21/34 출발 브랜치와 저자 기여·초안·승인 상태는 변경하지 않는다. 통합 기준 이후 제품 서비스/API/적용된 Flyway/의존성·lock은 바꾸지 않는다. 원본 A10의30분/30일 정책과 최신 운영자 재량 확대의 차이는 별도 후속이다.
+
+### 경합과 실패 검출력
+
+`ReservationClosureRaceHttpTest`는 실제 USER/ADMIN 로그인·세션·CSRF·별도 HTTP 요청/DB 트랜잭션을 사용한다. 예약은 서울10:00~11:00/4명, 제한은10:30~11:30/가상 점검이며 Clock은2027-01-05T00:00:00Z로 고정한다.
+예약 또는 제한 INSERT에 테스트 전용 advisory gate를 걸고 `pg_blocking_pids`로 제어 연결→선행 INSERT→후행 rooms SELECT FOR UPDATE/NO KEY UPDATE의 세 PID와 대기를 확인한다. 두 응답이 미완료이고 두 테이블 쓰기가 보이지 않는 동안 gate를 해제한다.
+예약 선행은201/제한409 CLOSURE_CONFLICT, 제한 선행은201/예약409 RESERVATION_CONFLICT다. 각3회 반복하며 정확한 응답·DB 구간/인원/소유자/상태·룸 행 불변·감사와 ACTIVE 교차 겹침0을 검증한다. 503을409 성공으로 세지 않는다. TRUNCATE 전 컨테이너 URL을 확인하고 제어 연결/요청/client/트리거를 정리한다. 테스트15초 잠금 제한은 제품 기본3초를 바꾸지 않는다.
+
+- focused 명령: `./backend/gradlew -p backend test --tests com.studyroom.reservation.create.ReservationClosureRaceHttpTest --rerun-tasks --no-daemon --console plain --max-workers=1 '-Dorg.gradle.jvmargs=-Xmx256m -XX:MaxMetaspaceSize=192m -XX:ActiveProcessorCount=2'`.
+- UTC 2026-12-25T05:36:51.152119+00:00 ~ 2026-12-25T05:37:21.337366+00:00:6개 PASS, 실패/오류/skip0, exit0.
+- RoomWriteLock의 두 PESSIMISTIC_WRITE를 임시 NONE으로 바꾸고 `--tests com.studyroom.reservation.create.ReservationClosureRaceHttpTest.bookingBeforeClosure`를 실행했다. UTC 2026-12-25T05:38:00.739912+00:00 ~ 2026-12-25T05:38:42.674130+00:00:3개 모두 의도한 실제 PG 잠금 대기 assertion 실패, Gradle exit1. 환경·인증 실패를 기대 실패로 세지 않았다.
+- `finally`에서 원본 바이트/SHA256 `e47490683ff05d4be98e2d72383bc62e8c01033c927663871a7390b3baa02cac`로 복구했고 src/main diff0을 확인했다. 임시 변형은 최종 커밋에 포함하지 않는다. 이후 회귀 결과는 아래 최종 실행 결과에 기록한다.
+
+검사 프로세스만 CPU2·Gradle worker1·heap256m/metaspace192m·`JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -Dspring.test.context.cache.maxSize=1'`로 제한했다. 실제 PostgreSQL17.12 고정 이미지와 Java21/Gradle Wrapper를 사용하고 H2나 서비스 mock으로 대체하지 않았다. 로컬 전체 서버 suite는 이번에 실행하지 않으며 관련 회귀와 최종 원격 CI 전체 실행을 구분한다.
+
+### 관련 회귀와 초기 화면 실행
+
+복구 후 `--tests 'com.studyroom.reservation.create.*'`로 시간 정책을 포함한103개, 별도 JVM의 `--tests 'com.studyroom.closure.*' --tests 'com.studyroom.room.admin.*' --tests 'com.studyroom.reservation.mine.*' --tests 'com.studyroom.reservation.cancel.*'`로54개와 bootJar가 통과했다. 총157개·실패/오류/skip0이며 서버 전체 suite로 표현하지 않는다. 두 명령에 위 focused 공통 Gradle 옵션을 적용했다.
+`npm ci --no-fund`, `npm test -- --maxWorkers=1`, `npm run typecheck`, `npm run lint`, `npm run build`를 frontend에서 실행해 Node4+Vitest87·타입·린트·빌드가 통과했다.
+
+첫 실제 Playwright21개는7성공14실패/exit1이었다. 관리 명령의 spawnSync java EAGAIN, Docker CLI의 cgo pthread_create/SIGABRT, 이후 DB Connection refused와503이 확인됐다. 기존 별도 미리보기 DB도 같은 시각에 exited255/OOMfalse였으나 중단 주체/호스트 원인은 확정하지 않았다. 원시 로그와 실패 캡처를 보존하며 화면/제품 결함으로 단정하거나 전체 통과로 세지 않는다.
+Docker 응답 정상 확인 후 코드·단언·시간제한을 바꾸지 않고 테스트 전용 java 런처(동일 Java21 바이너리, ActiveProcessorCount2/UseSerialGC/Xmx384m)와 GOMAXPROCS1을 적용해 순차 재검증한다. 제품/CI 실행 설정은 변경하지 않는다. 재검증·독립 검토·원격 CI 결과는 후속 최종 실행 절에 구분한다.
+
+### 최종 로컬 실행 결과
+
+| 검사 | 실제 결과 | UTC 구간 |
+|---|---|---|
+| 예약 생성·시간 정책·경합 | 103개 PASS·실패/오류/skip0 | 2026-12-25T05:39:03.258318+00:00 ~ 2026-12-25T05:40:15.472613+00:00 |
+| 운영 제한·룸 관리·내 예약/취소 | 54개 PASS·실패/오류/skip0 | 2026-12-25T05:40:15.474679+00:00 ~ 2026-12-25T05:41:12.241624+00:00 |
+| 독립 npm ci | PASS | 2026-12-25T05:41:12.343202+00:00 ~ 2026-12-25T05:41:14.804647+00:00 |
+| Node4+Vitest87 | PASS | 2026-12-25T05:41:14.804955+00:00 ~ 2026-12-25T05:41:37.300937+00:00 |
+| 타입 검사 | PASS | 2026-12-25T05:41:37.301282+00:00 ~ 2026-12-25T05:41:41.630841+00:00 |
+| ESLint | PASS | 2026-12-25T05:41:41.631175+00:00 ~ 2026-12-25T05:41:45.020936+00:00 |
+| 프론트 빌드 | PASS | 2026-12-25T05:41:45.021280+00:00 ~ 2026-12-25T05:41:49.623573+00:00 |
+| 실제 PostgreSQL/JAR Playwright | 21개 PASS | 2026-12-25T05:45:47.646778+00:00 ~ 2026-12-25T05:47:22.887720+00:00 |
+| 모의 API Playwright | 15개 PASS | 2026-12-25T05:47:22.888267+00:00 ~ 2026-12-25T05:47:37.199521+00:00 |
+
+원본 복구 후 관련 서버157개·bootJar와 Node4+Vitest87·타입·린트·빌드가 통과했다. 두 API를 함께 포함한 실제 브라우저21개와 모의15개도 재실행에서 통과했다. 실제 예약 전용룸의 최종ACTIVE2건/서로 다른 회원2명·중복 추가 저장 없음까지 확인했다. 첫7성공14실패를 없던 일로 처리하지 않고 원시 로그·화면·DB 연결 단절 증거와 재실행 설정을 보존했다.
+
+테스트 파일은 `6ac82d84ee8a610e79da5d49cd71a512d0bea1e3`에 포함한다. 관련 서버/실제 브라우저 실행 시점의 HEAD는12395ab와 신규 테스트가 있던 작업폴더이고, 모의 브라우저는6ac82d8이다. 이 사이 제품과 테스트 내용은 동일하며 후속 문서 결과 추가로 제품·테스트를 바꾸지 않는다. 환경은 Linux ARM64/Java21/Node24/PostgreSQL17.12/Playwright1.65.2·Chromium159다.
+
+실행은 `python3 backend/scripts/verify_auth_e2e.py`, frontend의 `npm run test:browser -- --workers=1`를 순차로 사용했다. 마지막 재검증만 검증 전용 PATH의 동일 Java21에 `-XX:ActiveProcessorCount=2 -XX:+UseSerialGC -Xmx384m`, Go 프로세스에 `GOMAXPROCS=1`을 적용했다. 테스트 시간제한·단언·브라우저 기능·제품/CI 실행 설정은 바꾸지 않았다. 전체 인자·SHA·시각·실패/성공 로그는 로컬 `.cache/studyroom-a07-a10-integration-20261225-evidence`에 보관한다.
+
+같은 시각 중단된 기존 개인 미리보기 DB는 해당 컨테이너·본인 PID/UID·원래 JAR를 확인한 뒤 연결을 복구했다. 소스와 프론트 PID·회원 전체 행은 보존하고 비밀번호 초기화는 하지 않았다. 호스트 서비스나 다른 서버는 변경하지 않았으며 환경 중단의 근본 원인 해결을 주장하지 않는다.
+
+검토용 새 통합 PR의 동일 최종 HEAD 필수CI5개에서 일반 설정 서버 전체/프론트/실제 브라우저 실행을 확인한다. 원본 PR21/34·공통 시안 PR33의 사람 검토·승인, 운영 제한 정책 확대와 최종 운영 수용은 별도다. 이 통합 초안이나 검증 결과를 자기 승인·실제 dev 병합·운영 배포로 기록하지 않는다.
+
+### 독립 검토
+
+requesting-code-review 절차의 새 읽기 전용 검토1회에서 Critical0/Important0/Minor0이었다. 신규 테스트와 공통 메뉴/모바일/협업 충돌 해결, 두 writer·실행 XML/로그·변형 실패/복구를 대조했다. 검토 소스는6ac82d8이며 이후 변경은 이 문서의 실행 결과와 검토 기록뿐이다. 새 코드나 테스트를 추가 수정하지 않았다.
+미검증으로 구분한 항목은 다른 CC 전체·운영자 자율 정책 확대·A09 최종 UI 취합·학교SSO/Windows 실기기·운영 배포/복구·사람 승인이다. 범위 구분을 수용하며 이번 통합 검증으로 이 항목들을 완료 처리하지 않는다. 동일 새 HEAD의 필수CI는 새 통합 PR 검사 탭과 이슈20 최신 결과에서 별도로 확인한다.
+
+
+### 게시 전 A10 갱신과 최신 소스의 재검증
+
+게시 전 원격 보호 확인이 A10 새 커밋 `ab28dc940add50c77ffb408a132846e305bc59ef`를 감지했다. 이전 버전의 원격 push/초안 PR 생성은 진행하지 않고 정책 변경을 원본 merge `9a8890dd64927bfd1066dbe847d6056e4fbcd90c`로 반영했다. 협업·D14/D15의 충돌2곳에서 양쪽 이력을 보존했다.
+앞선157/87/21/15와6ac82d8 독립 검토는 이전 A10 `26c7c970` 기준이다. 해당 원시 증거를 `before-policy-update/`에 보존하고 새 소스의 통과로 소급하지 않는다.
+새 CC04 제한 구간은10:05~10:06이며 일반 예약은10:00~11:00이다. D15의1분·장기 제한·초/소수초 거절·가용성 및 일반 예약의 기존 시간 정책을 함께 재검증한다. 서버/UI/API/관련 원본 테스트는 ab28dc9와 동일하고 통합 측 변경은 CC04 구간과 최신 상태 문서다.
+focused6개는 UTC 2026-12-25T05:54:23.671678+00:00 ~ 2026-12-25T05:54:53.372185+00:00에 실패/오류/skip0·exit0으로 통과했다. 당시 소스는9a8890d와 갱신한 테스트 작업폴더다. 후속 잠금 제거 변형·관련 회귀·화면·독립 재검토·최종 CI 결과는 아래 최신 실행 결과에 구분한다.
+
+최신1분 테스트의 룸 잠금 제거 변형도 UTC 2026-12-25T05:55:51.081666+00:00 ~ 2026-12-25T05:56:32.936114+00:00에3회 모두 같은 실제 PG 잠금 대기 assertion에서 실패했다(Gradle exit1, 오류/skip0). 원본 SHA256 `e47490683ff05d4be98e2d72383bc62e8c01033c927663871a7390b3baa02cac`로 복구했다. 이전 정책 변형과 최신 변형의 로그를 각각 보존한다.
+
+### D15 최신 소스의 로컬 실행 결과
+
+| 검사 | 실제 결과 | UTC 구간 |
+|---|---|---|
+| create | 103개 PASS·실패/오류/skip0 | 2026-12-25T05:56:33.022672+00:00 ~ 2026-12-25T05:57:44.024689+00:00 |
+| surrounding | 57개 PASS·실패/오류/skip0 | 2026-12-25T05:57:44.026563+00:00 ~ 2026-12-25T05:58:41.324536+00:00 |
+| npm-ci | PASS | 2026-12-25T05:58:41.416222+00:00 ~ 2026-12-25T05:58:44.045946+00:00 |
+| frontend-test | PASS | 2026-12-25T05:58:44.046246+00:00 ~ 2026-12-25T05:59:06.621184+00:00 |
+| typecheck | PASS | 2026-12-25T05:59:06.621664+00:00 ~ 2026-12-25T05:59:10.802705+00:00 |
+| lint | PASS | 2026-12-25T05:59:10.803060+00:00 ~ 2026-12-25T05:59:13.898614+00:00 |
+| build | PASS | 2026-12-25T05:59:13.898959+00:00 ~ 2026-12-25T05:59:18.495887+00:00 |
+| mock | 15개 PASS | 2026-12-25T06:02:55.616886+00:00 ~ 2026-12-25T06:03:09.662981+00:00 |
+
+관련 서버103+57=160개·bootJar, fresh npm ci·Node4+Vitest87·타입/린트/빌드, 별도 모의 Playwright15개가 통과했다. 새 A10 단위/DB/API 경계에는1분·30일 초과·초/소수초·현재/역전 거절과 부분 슬롯 차단/해제 복원이 포함된다. 신규 CC04의1분 구간6회와 잠금 제거 변형3회 기대 실패는 별도 영수증으로 보존한다.
+
+최신 실제 브라우저는21개 중12성공9실패/exit1이었다. 첫 별도 관리 JVM이 JNI/native thread 생성 실패로 종료했고 여러 docker exec와 이후 요청도 실패했다. 로그·캡처·서버 기록은 `latest-browser-blocked/`에 보존했다. 이를 최신 제품의 전체 통과로 기록하지 않으며 이전26c7c970 정책의21개 통과 결과로 대체하지 않는다. 로컬 추가 재시도 대신 동일 최종 커밋의 GitHub CI 일반 설정에서 서버 전체·실제 브라우저21개를 끝까지 실행해 결과를 확인한다.
+
+현재 제품/테스트 검토 소스는 `f49559eb42860077c8021fe556ec8bd93addbc1d`다. 그 전 최신 focused/related 실행은9a8890d와 변경된 테스트 작업폴더, 이후 프론트/브라우저 실행은 영수증의 SHA를 따른다. 이 문서의 최종 결과 추가로 제품·테스트를 바꾸지 않는다. 원본 PR21/34의 사람 승인·실제 병합과 운영 수용은 별도다.
+
+최신 소스 f49559e의 읽기 전용 후속 검토에서도 Critical0/Important0/Minor0이었다. 정책 원본의 서버/UI/API/테스트 일치와 최신 focused6·변형3·관련160·프론트87·모의15·문서 결과를 대조했고, 실제 화면12성공9실패는 BLOCKED·원격CI 대기로 구분했다. 이전 정책확대 WATCH는 D15 반영으로 해소됐으며 사람 승인·최종 병합/운영 수용은 별도다. 후속 변경은 이 실행 결과 문서뿐이고 제품/테스트는 f49559e와 동일하다.

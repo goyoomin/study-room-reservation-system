@@ -1,4 +1,6 @@
 # StudyRoom A01 테스트 계획·수용 조건
+
+> 최신 통합 기준은 A10 `ab28dc9`의 분 단위·최대 기간 미설정(D15)이다. 아래 초기 통합의30분/30일 유지·정책 확대 후속 표기는 새 커밋 수신 전의 이력이며, 이후 최신 검증 절이 현재 상태를 설명한다.
 A01 결정안 반영 / 네 세부안 양측 동의 전달, 최종 문서 PR 리뷰 대기. **이 문서는 실행 계획이며 아래 제품 테스트는 아직 미실행이다.**
 A01 문서 검사 실제 결과는 [test-results/a01-design.md](test-results/a01-design.md)에 따로 남긴다.
 
@@ -48,8 +50,8 @@ A01 문서 검사 실제 결과는 [test-results/a01-design.md](test-results/a01
 ## 제한·운영 현황·감사 (A06/A09/A10)
 | ID | 시나리오 | 기대 |
 |---|---|---|
-| OP01 | 30분/30일 제한·여러날/영업외 포함 | 유효 등록201, 예약14일범위 강제하지 않음 |
-| OP02 | 30일초과·과거시작·빈사유·단위위반 | 400, 잘못된 제한 없음 |
+| OP01 | 1분·30일 초과 제한·여러날/영업외 포함 | 유효 등록201, 예약14일범위 강제하지 않음 |
+| OP02 | 과거·현재 시작, 종료 역전·동일, 빈 사유, 초·소수초 포함 | 400, 잘못된 제한 없음 |
 | OP03 | 활성예약/활성제한 겹침·비활성룸 신규제한 | 409 CLOSURE_CONFLICT / ROOM_INACTIVE |
 | OP04 | 정상/반복 해제·비활성룸 제한 조회/해제 | 204·본문없음·RELEASED/해제자/시각 보존 |
 | OP05 | 기본7일·90일/91일·한쪽날짜·역전·자정경계 겹침검색 | 정상200 / 잘못된범위400, 양끝 포함 |
@@ -100,5 +102,29 @@ python scripts/check_pr_source.py <PR-이벤트-JSON-경로>
 ```
 위 검사는 API명세·요청예제·문서링크와 PR경로만 검증한다. AU/BK/OP/CC 제품 시나리오는 여전히 NOT RUN이다.
 계약 검사에서 passwordConfirmation 정상 요청을 허용하고 이전 필드만 보낸 요청은 거절한다.
-예약 정원초과409/제한 시작시각/720시간·D08의 세부안에 양측 동의가 전달됐다. 해당 제품 경계 테스트는 아직 실행하지 않았다.
+A01 당시 예약 정원초과409·제한 시작시각·720시간·D08의 세부안에 양측 동의가 전달됐다. 제한 최대720시간은 2026-12-25 변경안으로 대체되며 변경안은 PR 재검토 대기다. A01 당시 제품 경계 테스트는 실행하지 않았다.
 A02에서 backend/frontend 빌드·테스트, 실제 DB/E2E가 준비되면 integration-test, A12에서 배포·복구 검증으로 확장한다.
+
+
+## 2026-12-24 CC05·CC06 실행 상태
+
+위 A01 표와 NOT RUN 표기는 설계 당시의 계획이다. 현재 CC05/CC06은
+[`ReservationRoomAdminRaceTest`](../backend/src/test/java/com/studyroom/reservation/create/ReservationRoomAdminRaceTest.java)에서
+실제 USER/ADMIN HTTP 두 요청·Testcontainers PostgreSQL·서로 다른 트랜잭션으로 실행했다.
+비활성화/정원 축소 각각의 선행 순서2종을3회씩 반복해12회를 검증한다. 제어 연결의 advisory gate와 `pg_blocking_pids`로 선행 쓰기 및 후행 룸 SELECT 잠금의 대기를 관찰한다.
+HTTP201/200/409·정확한 오류 코드·commit 후 예약/룸/감사 로그를 검사하며, 공통 잠금 제거 변형의 기대 실패도 확인한다.
+구체적인 성공/실패·시각·명령은 [A07 검증 기록](test-results/a07-reservation-create.md)의 같은 날짜 CC05·CC06 절을 따른다.
+다른 CC 항목과 운영 수용 전체가 완료됐다는 의미는 아니며 상대 검토·승인은 대기한다.
+
+
+## 2026-12-25 CC04 예약 생성·운영 제한 정식 통합 회귀
+
+[`ReservationClosureRaceHttpTest`](../backend/src/test/java/com/studyroom/reservation/create/ReservationClosureRaceHttpTest.java)는 A07 PR21 `5479848`과 A10 PR34 `26c7c970`을 원본 이력으로 포함한 개인 통합 브랜치에서 실행한다. 실제 USER/ADMIN 로그인·세션·CSRF·HTTP 요청과 별도 PostgreSQL 트랜잭션을 사용한다.
+예약 INSERT 또는 제한 INSERT에 테스트 전용 transaction advisory gate를 걸고 제어 연결→선행 쓰기→후행 룸 SELECT 잠금의 세 PID와 쿼리를 관찰한다. 두 요청이 대기하는 것을 확인한 뒤 gate를 해제한다. 단순 FK/INSERT 대기·순차 호출을 공통 룸 잠금 증거로 세지 않는다.
+예약 선행 시 예약201/제한409 CLOSURE_CONFLICT, 제한 선행 시 제한201/예약409 RESERVATION_CONFLICT를 각각3회 검사한다. 최종 ACTIVE 교차 겹침0·저장된 구간·인원·소유자·감사·룸 행 불변을 함께 확인한다. 공통 잠금 제거 변형의 의도한 실패와 원본 복구도 검증한다.
+6회 및 기대 실패의 실제 명령·시각·소스와 후속 회귀 결과는 [A07 검증 기록](test-results/a07-reservation-create.md)의2026-12-25 절에 기록한다. 이 통합 브랜치의 자동 검증은 두 원본 PR의 사람 승인이나 실제 dev 병합을 대신하지 않는다.
+
+
+### CC04의 D15 정책 반영
+
+최신 A10 `ab28dc9` 통합 후 경합 구간은 예약10:00~11:00/제한10:05~10:06으로 변경했다. 새로운1분 정책에서도 각각의 선행 순서3회·정확한201/409·최종 교차 겹침0·감사를 검증한다. 운영 제한의1분/장기/초·소수초/가용성 경계는 원본 A10 테스트와 함께 실행하고 일반 예약40개 시간 정책 회귀도 유지한다. 이전30분/30일 정책을 최신 완료 기준으로 사용하지 않는다.
