@@ -136,6 +136,8 @@ def verify_management_contract(anonymous, member, admin, sql, *, account, reserv
     # 처음 예약은 논리 취소로 보존하고 같은 구간에 새 예약1개만 남긴다.
     replacement = member.request("post", "/api/v1/reservations", 201, body=booking, csrf=True)
     assert replacement["id"] != reservation["id"]
+    assert len(anonymous.request("get", "/api/v1/rooms/{roomId}/availability", 200,
+                                 path=availability_path)["slots"]) == 24
     assert sql("SELECT count(*) FROM reservations WHERE status='CANCELLED' AND cancelled_by=" + account["id"] + ";") == "1"
     assert sql("SELECT count(*) FROM closures WHERE status='RELEASED' AND released_by=" + operator_id + ";") == "2"
     assert sql("SELECT count(*) FROM audit_logs WHERE resource_type='CLOSURE' AND action IN ('CLOSURE_CREATED','CLOSURE_RELEASED');") == "4"
