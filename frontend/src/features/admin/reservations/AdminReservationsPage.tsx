@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type Dispatch, type SetStateAction } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { memberKey, replaceSession, useSession } from '../../auth/session'
+import { memberKey, replaceSession, useVerifiedSession } from '../../auth/session'
 import { StudyIcon } from '../../../shared/StudyIcon'
 import { AdminReservationsError, adminReservationsApi, parseFilters, type Filters } from './api'
 import './reservations.css'
@@ -10,8 +10,9 @@ type ReservationPage = Awaited<ReturnType<typeof adminReservationsApi.list>>
 type Reservation = ReservationPage['content'][number]
 
 export function AdminReservationsPage() {
-  const session = useSession()
-  const authorized = session.data?.role === 'ADMIN'
+  const session = useVerifiedSession()
+  const checking = session.isPending || session.isFetching || session.isPaused
+  const authorized = !checking && !session.isError && session.data?.role === 'ADMIN'
   return <div className={`admin-workspace${authorized ? ' is-authorized' : ''}`}>
     {authorized && <aside className="admin-sidebar"><nav aria-label="운영 메뉴">
       <Link to="/admin/rooms"><StudyIcon name="book" />룸 관리</Link>
@@ -19,24 +20,34 @@ export function AdminReservationsPage() {
     </nav></aside>}
     <main className="admin-reservations">
       <header className="admin-page-heading"><h1>운영자 예약 현황</h1><p>비활성화된 룸의 기존 예약 내역도 보존되어 조회할 수 있습니다.</p></header>
-      {session.isPending ? <p role="status">계정을 확인하고 있습니다.</p>
+      {checking ? <p role="status">계정을 확인하고 있습니다.</p>
         : session.isError ? <div role="alert"><p>계정을 확인하지 못했습니다.</p><button onClick={() => void session.refetch()}>계정 다시 확인</button></div>
         : !session.data ? <><p>로그인이 필요합니다.</p><Link to="/login">로그인하기</Link></>
-        : !authorized ? <p role="alert">운영자만 이용할 수 있습니다.</p>
-        : <ReservationSearch key={session.data.id} memberId={session.data.id} />}
+        : !authorized ? <p role="alert">운영자만 이용할 수 있습니다.</p> : null}
+      {session.data?.role === 'ADMIN' && <ReservationSearchState key={session.data.id} memberId={session.data.id} verified={authorized} />}
     </main>
   </div>
 }
 const initial = { startDate: '', endDate: '', roomId: '', status: '', sort: 'startAt,asc', size: '20' }
-function ReservationSearch({ memberId }: { memberId: string }) {
+type StatePair<T> = [T, Dispatch<SetStateAction<T>>]
+function ReservationSearchState({ memberId, verified }: { memberId: string; verified: boolean }) {
+  // 같은 계정의 검색 조건을 보존하고 개인정보 조회·상세는 확인 중에 닫는다.
+  const draftState = useState(initial)
+  const filtersState = useState<Filters>(() => parseFilters({}))
+  const validationState = useState('')
+  return verified ? <ReservationSearch memberId={memberId} draftState={draftState} filtersState={filtersState} validationState={validationState} /> : null
+}
+function ReservationSearch({ memberId, draftState, filtersState, validationState }: {
+  memberId: string; draftState: StatePair<typeof initial>; filtersState: StatePair<Filters>; validationState: StatePair<string>
+}) {
   const client = useQueryClient()
-  const [draft, setDraft] = useState(initial)
-  const [filters, setFilters] = useState<Filters>(() => parseFilters({}))
-  const [validation, setValidation] = useState('')
+  const [draft, setDraft] = draftState
+  const [filters, setFilters] = filtersState
+  const [validation, setValidation] = validationState
   const [blocked, setBlocked] = useState(false)
   const [now, setNow] = useState(Date.now)
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer) }, [])
-  const query = useQuery({ queryKey: ['admin', 'reservations', memberId, filters], queryFn: ({ signal }) => adminReservationsApi.list(filters, signal), enabled: !blocked, retry: false })
+  const query = useQuery({ queryKey: ['admin', 'reservations', memberId, filters], queryFn: ({ signal }) => adminReservationsApi.list(filters, signal), enabled: !blocked, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false })
   const errorStatus = query.error instanceof AdminReservationsError ? query.error.status : undefined
   useEffect(() => {
     if (errorStatus === 401) { void replaceSession(client, null); return }

@@ -15,6 +15,7 @@ const row={id:'9007199254741001',memberId:'5',roomId:'9007199254740993',roomName
 const page=(rows:unknown[]=[row],total=rows.length,index=0)=>({content:rows,page:index,size:20,totalElements:total})
 const response=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status})
 function setup(member:typeof admin|{role:'USER'}&Omit<typeof admin,'role'>|null=admin) {
+  vi.mocked(authApi.me).mockResolvedValue(member)
   const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:30000}}});client.setQueryData(memberKey,member)
   const view=render(<QueryClientProvider client={client}><MemoryRouter><AdminReservationsPage/></MemoryRouter></QueryClientProvider>)
   return {client,...view}

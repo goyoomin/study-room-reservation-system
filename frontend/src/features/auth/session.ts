@@ -18,7 +18,7 @@ export function useSession(verify = false) {
     const previous = client.getQueryData<Awaited<ReturnType<typeof authApi.me>>>(memberKey)
     if (previous?.id !== member?.id || previous?.role !== member?.role) {
       // 화면이 닫혀 있어도 이전 세션의 개인정보 조회와 캐시는 남기지 않는다.
-      const privateQueries = { predicate: (query: Query) => ['admin', 'reservations', 'my-reservations', 'my-reservation'].includes(String(query.queryKey[0])) }
+      const privateQueries = { predicate: (query: Query) => ['admin', 'admin-closures', 'reservations', 'my-reservations', 'my-reservation'].includes(String(query.queryKey[0])) }
       await client.cancelQueries(privateQueries)
       signal.throwIfAborted()
       client.removeQueries(privateQueries)

@@ -106,3 +106,69 @@ test('태블릿 폭에서 기존 ADMIN 공통 메뉴가 화면을 벗어나지 �
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   }
 })
+
+
+async function privacyPreview(page) {
+  let mode = 'admin', hold = false, release, reads = 0
+  const gate = new Promise(resolve => { release = resolve })
+  await page.route('**/api/v1/**', async route => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/auth/me')) {
+      if (hold) await gate
+      if (mode === 'error') return route.fulfill({ status: 503, json: { code: 'SERVICE_TEMPORARILY_UNAVAILABLE' } })
+      if (mode === 'anonymous') return route.fulfill({ status: 401, json: { code: 'AUTHENTICATION_REQUIRED' } })
+      return route.fulfill({ json: admin })
+    }
+    if (url.pathname.endsWith('/admin/reservations')) {
+      reads++
+      return route.fulfill({ json: { content: [original], page: 0, size: 20, totalElements: 1 } })
+    }
+    throw new Error(`예상하지 않은 개인정보 회귀 요청: ${url.pathname}`)
+  })
+  await page.goto('/admin/reservations')
+  await expect(page.getByText(original.memberName, { exact: true })).toBeVisible()
+  return { reads: () => reads, hold: value => { mode = value; hold = true }, release: () => { hold = false; release() }, confirm: () => { mode = 'admin' } }
+}
+
+test('SPA 재진입은 신선한 ADMIN 캐시가 있어도 서버 확인 전에 예약자와 검색을 표시하지 않는다', async ({ page }) => {
+  const session = await privacyPreview(page)
+  await page.getByRole('link', { name: '내 계정', exact: true }).click()
+  session.hold('anonymous')
+  const checking = page.waitForRequest(request => request.url().endsWith('/api/v1/auth/me'))
+  const reads = session.reads()
+  await page.getByRole('link', { name: '예약 현황', exact: true }).click()
+  await checking
+  await expect(page.getByRole('status')).toContainText('계정')
+  await expect(page.getByText(original.memberName, { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '검색', exact: true })).toHaveCount(0)
+  expect(session.reads()).toBe(reads)
+  session.release()
+  await expect(page.getByRole('link', { name: '로그인하기', exact: true })).toBeVisible()
+  await expect(page.getByText(original.memberName, { exact: true })).toHaveCount(0)
+})
+
+test('탭 복귀 visibility 이벤트의 재확인·오류 동안 상세와 개인정보를 닫고 검증 후에만 복원한다', async ({ page }) => {
+  const session = await privacyPreview(page)
+  await page.getByLabel('룸 번호', { exact: true }).fill('999')
+  await page.getByRole('button', { name: '상세보기', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  const reads = session.reads()
+  session.hold('error')
+  const checking = page.waitForRequest(request => request.url().endsWith('/api/v1/auth/me'))
+  // 헤드리스 Chromium은 두 페이지 모두 visible이므로 복귀 이벤트를 명시적으로 전달한다.
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await checking
+  await expect(page.getByRole('status')).toContainText('계정')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByText(original.memberName, { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '검색', exact: true })).toHaveCount(0)
+  expect(session.reads()).toBe(reads)
+  session.release()
+  await expect(page.getByRole('alert')).toContainText('계정을 확인하지 못했습니다.')
+  await expect(page.getByText(original.memberName, { exact: true })).toHaveCount(0)
+  session.confirm()
+  await page.getByRole('button', { name: '계정 다시 확인', exact: true }).click()
+  await expect(page.getByText(original.memberName, { exact: true })).toBeVisible()
+  await expect(page.getByLabel('룸 번호', { exact: true })).toHaveValue('999')
+  await expect(page.getByRole('button', { name: '검색', exact: true })).toBeVisible()
+})
