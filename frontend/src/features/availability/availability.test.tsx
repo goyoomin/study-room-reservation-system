@@ -49,10 +49,10 @@ describe('가용성 API 경계', () => {
 
 describe('가용 시간 화면', () => {
   it.each([
-    { serverNow: '2026-12-25T00:00:00Z', first: '2026-12-25', target: '2027-01-01', initialTitle: '2026년 12월', selectedTitle: '2027년 1월', method: '날짜 버튼' },
-    { serverNow: '2027-01-25T00:00:00Z', first: '2027-01-25', target: '2027-02-01', initialTitle: '2027년 1월', selectedTitle: '2027년 2월', method: '날짜 입력' },
-    { serverNow: '2026-12-31T00:00:00Z', first: '2026-12-31', target: '2027-01-01', initialTitle: '2026년 12월', selectedTitle: '2027년 1월', method: '다음 날' },
-  ])('선택한 날짜의 연월을 제목에 표시한다 ($method)', async ({ serverNow, first, target, initialTitle, selectedTitle, method }) => {
+    { serverNow: '2026-12-25T00:00:00Z', first: '2026-12-25', target: '2027-01-01', initialTitle: '2026년 12월', selectedTitle: '2027년 1월', rangeTitle: '2026년 12월 ~ 2027년 1월', method: '날짜 버튼' },
+    { serverNow: '2027-01-25T00:00:00Z', first: '2027-01-25', target: '2027-02-01', initialTitle: '2027년 1월', selectedTitle: '2027년 2월', rangeTitle: '2027년 1월 ~ 2027년 2월', method: '날짜 입력' },
+    { serverNow: '2026-12-31T00:00:00Z', first: '2026-12-31', target: '2027-01-01', initialTitle: '2026년 12월', selectedTitle: '2027년 1월', rangeTitle: '2026년 12월 ~ 2027년 1월', method: '다음 날' },
+  ])('선택한 날짜의 연월을 제목에 표시한다 ($method)', async ({ serverNow, first, target, initialTitle, selectedTitle, rangeTitle, method }) => {
     // 제목을 서버의 최초 날짜에 고정하면 월/연도 경계 선택에서 실패해야 한다.
     vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
       const requestedDate = new URL(url, 'http://localhost').searchParams.get('date')
@@ -65,6 +65,7 @@ describe('가용 시간 화면', () => {
       roomId={data.roomId} bookingPolicy={policy} serverNow={serverNow} onReloadPolicy={() => undefined}
     /></MemoryRouter></QueryClientProvider>)
     expect(screen.getByText(initialTitle, { exact: true })).toBeVisible()
+    expect(screen.getByText(`예약 가능 기간: ${rangeTitle}`, { exact: true })).toBeVisible()
     await screen.findByRole('button', { name: '09:00 ~ 09:30 이용 가능' })
     if (method === '날짜 버튼') fireEvent.click(screen.getByRole('button', { name: `${target} 선택` }))
     else if (method === '날짜 입력') fireEvent.change(screen.getByLabelText('이용 날짜'), { target: { value: target } })
@@ -72,10 +73,12 @@ describe('가용 시간 화면', () => {
     await screen.findByRole('button', { name: '10:00 ~ 10:30 이용 가능' })
     expect(screen.getByLabelText('이용 날짜')).toHaveValue(target)
     expect(screen.getByText(selectedTitle, { exact: true })).toBeVisible()
+    expect(screen.getByText(`예약 가능 기간: ${rangeTitle}`, { exact: true })).toBeVisible()
     if (method === '다음 날') fireEvent.click(screen.getByRole('button', { name: '이전 날' }))
     else fireEvent.change(screen.getByLabelText('이용 날짜'), { target: { value: first } })
     await screen.findByRole('button', { name: '09:00 ~ 09:30 이용 가능' })
     expect(screen.getByText(initialTitle, { exact: true })).toBeVisible()
+    expect(screen.getByText(`예약 가능 기간: ${rangeTitle}`, { exact: true })).toBeVisible()
   })
   it('선택한 날짜의 연월은 입력이 비어 있어도 화면 오류 없이 최초 날짜로 안내한다', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(data)))
