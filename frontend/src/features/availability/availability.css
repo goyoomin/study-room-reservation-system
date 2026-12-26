@@ -55,3 +55,16 @@
 .slot-legend .legend-past { background: #f8fafc; border-style: dashed; }
 @media (max-width: 640px) { .date-strip { gap: 4px; } .date-strip button { padding: 4px 0; } .date-strip button > strong { font-size: 11px; } }
 @media (max-width: 360px) { .availability-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.time-selection-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 4px; }
+.time-selection-heading h2 { font-size: 18px; margin: 0; }
+.time-selection-heading button { min-height: 36px; padding: 6px 10px; font-size: 12px; white-space: nowrap; }
+.availability-slots button[data-range=middle][aria-pressed=true], .availability-slots button[data-range=middle][aria-pressed=true]:hover:not(:disabled) { color: var(--primary); background: var(--tint); border-color: var(--primary); }
+.summary-readonly > p { font-size: 13px; }
+.summary-readonly > h2 { margin-bottom: 6px; }
+.availability-panel.is-confirming { display: block; }
+.availability-panel.is-confirming .availability-main, .availability-panel.is-confirming .summary-readonly, .availability-panel.is-confirming .selection-summary > .summary-note, .availability-panel.is-confirming .booking-panel > h3 { display: none; }
+.availability-panel.is-confirming .selection-summary { position: relative; top: auto; width: 100%; max-width: 512px; margin: 60px auto 0; }
+.availability-panel.is-confirming .booking-panel { border: 0; margin: 0; padding: 0; }
+@media (max-width: 640px) { .time-selection-heading { align-items: flex-start; } .time-selection-heading h2 { font-size: 16px; } .availability-panel.is-confirming .selection-summary { margin-top: 48px; padding: 20px; } }
+.availability-panel.is-confirming .selection-summary { margin-top: 0; }
+@media (max-width: 640px) { .availability-panel.is-confirming .selection-summary { margin-top: 32px; } }
