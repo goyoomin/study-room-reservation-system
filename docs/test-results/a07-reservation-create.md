@@ -406,3 +406,40 @@ backend·API·스키마·의존성/lock·일반 예약 정책·라우터·인증
 프론트 명령은 `frontend/`, 그 외는 루트다. 실행 구간 `2026-12-25T19:39:40.949444+00:00` ~ `2026-12-25T19:40:35.250605+00:00`. Linux ARM64 Jupyter/CPU affinity2/브라우저 worker1로 순차 실행했다. 명령 배열·SHA·UTC·종료 코드·원시 로그는 로컬 `studyroom-pr33-propagation-20261225-evidence/pr35`에 보존한다. 로컬 실제 서버 브라우저와 서버 전체 suite는 기존 native thread/PID·Docker 자원 장애 이력 및 서버 코드 변경 없음에 따라 **NOT RUN**이다. 최종 동일 HEAD CI5에서 서버 전체/JAR·Compose·실제 Playwright21·모의15·Vitest91의 실제 단계와 로그를 별도로 확인한다. 과거 성공 기록을 이번 커밋 성공으로 소급하지 않는다. 최종 결과는 PR35 검사 탭과 이슈20에 기록한다.
 
 backend·API·스키마·의존성/lock·일반 예약 정책·라우터·인증 세션·실제 E2E 실행기/모바일 목록은 이 PR의 전파 전 부모와 같다. 기존 USER/ADMIN 예약·운영 제한 등 해당 기능의 실행 검사도 유지한다. 실행 중인 기존 미리보기 소스/JAR·계정과 사용자 초안을 보존하며 각 PR의 Draft/사람 검토 대기를 유지한다. 사람 승인·실제 dev 병합·전체 운영 수용·배포는 별도다.
+
+
+## CC07·CC12 취소·생성 실제 HTTP 회귀 — 2026-12-26
+
+실행자 송원진. 기준 커밋 `86bb5b4cf94a1a49de7e9320cb105b1ac3b5b49d`에 새 테스트·문서를 추가한 작업트리에서 실행했다. 새 `ReservationCancellationRaceHttpTest.java`의 SHA-256은 `208a5b92c9edb70c8336f4327344951a30ad683f08ce00a658c2600897e6f3c9`다. 제품 소스는 기준 커밋과 같다. 최종 커밋의 기본 설정 전체 검증은 CI에서 별도로 확인하며 아래 로컬 결과와 구분한다.
+
+| 검증 | 실제 결과 | UTC 실행 구간 |
+|---|---|---|
+| 최초 새 테스트 | FAIL12: JDBC Map의 Timestamp를 OffsetDateTime으로 직접 변환한 테스트 오류 | 07:46:57~07:47:30, 원시 실패 XML/로그 보존 |
+| 시간 조회를 명시적 OffsetDateTime 매핑으로 수정 후 새4경합×3회 | PASS12, 실패/오류/생략0, 테스트18.684초 | 07:47:54~07:48:26 |
+| 취소 경로의 룸 잠금을 생략한 로컬 변형 | 기대 FAIL3: 취소를 기다리는 제품 룸 SELECT 잠금이 관찰되지 않음 | 07:48:43~07:49:26 |
+| 회원 중복 검사에서 ACTIVE 조건을 제거한 로컬 변형 | 기대 FAIL3: 취소 커밋 뒤에도 생성201 대신409 MEMBER_RESERVATION_CONFLICT | 07:49:26~07:49:51 |
+| 원본 복구 후 예약·취소·운영 제한·룸 잠금 관련11클래스 | PASS155, 실패/오류/생략0, 빌드1분48초. 새12회 포함 | 07:49:59~07:51:48 |
+
+첫 실패는 제품 결함 또는 변형 검증의 RED로 세지 않는다. 변형2종은 의도한 assertion 실패를 각각 XML에서 확인했으며 컴파일/인프라 오류를 기대 실패로 세지 않았다. 두 제품 파일을 원본 바이트로 복구한 뒤 `git diff --exit-code -- backend/src/main`과 실제 회귀를 확인했다. 기존 테스트·검증 이력은 유지한다.
+
+Linux ARM64 Jupyter, Temurin Java21.0.13.1, Gradle Wrapper9.9.3, 격리된 digest 고정 PostgreSQL Testcontainers를 사용했다. Java/브라우저는 순차 실행하고 CPU affinity2/Gradle worker1/Spring context cache1/SerialGC를 적용했다. Gradle heap256MiB·Metaspace192MiB는 로컬 자원 제한용이며 기본 설정의 전체 CI 성공을 대신하지 않는다. 기존 서버를 중지하지 않았다.
+
+```sh
+# 저장소 backend/에서 실행. affinity의 0,1은 이 환경의 허용 CPU다.
+export JAVA_TOOL_OPTIONS='-XX:ActiveProcessorCount=2 -XX:+UseSerialGC -Dspring.test.context.cache.maxSize=1'
+export GOMAXPROCS=1
+taskset -c 0,1 ./gradlew test \
+  --tests '*ReservationCancellationRaceHttpTest' \
+  --rerun-tasks --no-daemon --console plain --max-workers=1 \
+  '-Dorg.gradle.jvmargs=-Xmx256m -XX:MaxMetaspaceSize=192m -XX:ActiveProcessorCount=2'
+# 원본 복구 후 관련 회귀: 위 --tests를 아래 세 패턴으로 대체
+# --tests 'com.studyroom.reservation.*' --tests 'com.studyroom.closure.*' --tests 'com.studyroom.room.locking.*'
+```
+
+변형 실행은 각각 `--tests '*ReservationCancellationRaceHttpTest.sameRoomCreationWaitsForCancellationCommit'`, `--tests '*ReservationCancellationRaceHttpTest.sameMemberOtherRoomRechecksAfterCancellationCommits'`로 범위를 한정했다. 네 경합의 응답·DB 수용 조건과 잠금 관찰 방법은 [테스트 계획](../test-plan.md)의 같은 날짜 절을 따른다. 전체155는 순수 정책 단위 검사도 포함하며 전부 실제 HTTP 검사라는 뜻은 아니다.
+
+명령 배열/실제 종료 코드·UTC·JUnit XML·새 테스트 및 원본 복구 SHA-256은 로컬 `studyroom-cancel-create-http-20261226-evidence`에 보존한다. Gradle의 향후10버전 비호환 사용 경고와 Mockito의 CDS 안내는 원시 로그에 남았으며 경고를 제거했다고 주장하지 않는다.
+
+이번 로컬 서버 전체 suite·실제 서버 Playwright·프론트 재실행은 **NOT RUN**이다. 서비스/화면은 그대로이며 로컬 native thread/PID·Docker 문제 이력에 따라 새 테스트/관련 회귀에 한정했다. 최종 같은 HEAD의 CI5에서 기본 설정 전체 서버/JAR·Compose·Vitest91·모의 Playwright15·실제 PostgreSQL/JAR Playwright21의 주요 단계와 로그를 확인한다. 실제 최종 성공 여부는 PR35 검사 탭과 [이슈20](https://github.com/goyoomin/study-room-reservation-system/issues/20) 최신 기록을 따른다.
+
+PR35 초안/사람 검토 대기를 유지한다. 이번에 다른 PR로 전파하거나 운영 수용/학교SSO·실기기·HTTPS/배포를 검증하지 않는다. 기존 미리보기 소스/JAR·계정과 사용자 파일을 보존한다. 자동 검증·독립 코드 검토는 고유민의 사람 승인이나 실제 dev 병합을 대신하지 않는다.

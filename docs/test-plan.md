@@ -142,3 +142,21 @@ HTTP201/200/409·정확한 오류 코드·commit 후 예약/룸/감사 로그를
 - 화면 밖 `auth/me` 회원/권한 변경은 `admin-closures` 캐시와 진행 요청을 취소·삭제한다. 늦은 응답 복원 금지·새 로그인 캐시 보호·동일 계정의 정상 캐시 보존·공개 가용성 캐시 보존을 함께 검사한다.
 - 실제 Playwright는 공유 BrowserContext의 다른 탭에서 정상 CSRF 로그아웃 후 원래 탭의 서버401·개인정보/상세/검색 제거를 PC·모바일에서 확인한다. 기존 권한 회수 검사도 전체 새로고침을 사용하는 대신 SPA 재진입으로 확인한다.
 - 헤드리스의 두 페이지가 모두 visible임을 별도로 확인했으므로 복귀 `visibilitychange`는 명시적으로 전달한다. 이 자동화는 실제 공유 쿠키/서버 응답을 사용하되 물리 Windows 탭·학교 SSO 수동 검증을 대신하지 않는다. 실제 결과와 미실행 사유는 [A09 최신 검증 기록](test-results/stitch-admin-reservations.md)에 구분한다.
+
+
+## 2026-12-26 CC07·CC12 취소·생성 HTTP 경합
+
+[`ReservationCancellationRaceHttpTest`](../backend/src/test/java/com/studyroom/reservation/create/ReservationCancellationRaceHttpTest.java)는 실제 로그인·세션·CSRF·생성 POST와 취소 DELETE, Testcontainers PostgreSQL의 서로 다른 연결/트랜잭션을 사용한다. 각 경우를3회 반복한다.
+
+| 구분 | 겹쳐 실행하는 구간 | 수용 조건 |
+|---|---|---|
+| CC07 취소 선행 | 취소 UPDATE가 테스트 gate에서 대기하는 동안 다른 회원의 같은 룸 생성이 제품 룸 잠금에서 대기 | 취소204 후 생성201 |
+| CC07 생성 선행 | 제어 연결의 룸 잠금 뒤 생성→취소 순으로 실제 SELECT 잠금 대기열 형성 | 생성409 RESERVATION_CONFLICT·취소204, 취소 후 재시도201 |
+| CC12 취소 미커밋 | 같은 회원의 취소 UPDATE를 멈추고 다른 룸에 생성 요청 | 미커밋 ACTIVE로409 MEMBER_RESERVATION_CONFLICT, 취소204 후 재시도201 |
+| CC12 취소 커밋 후 재검증 | 회원 행의 제어 잠금 뒤 생성 요청 대기 중 원래 룸 취소 커밋 | 취소204, 생성의 회원 잠금 해제 후201 |
+
+제어 연결/제품 요청의 `pg_blocking_pids`와 실제 UPDATE 또는 룸/회원 SELECT FOR UPDATE를 관찰한다. 단순한 시작 시각·대기 요청 수·임의 sleep으로 선행 순서를 추정하지 않는다. 다른 룸 경합에서는 취소 미커밋 중409도 READ COMMITTED의 정상 결과다. 취소가 생성과 항상 같은 회원 잠금을 공유한다고 가정하지 않는다.
+
+각 최종 상태는 취소된 원본1건과 신규 ACTIVE1건이다. 정확한 HTTP/Problem 코드, 취소 주체·시각, 신규 ID·소유자·룸·인원·구간, 취소/신규 상세 조회, 반복 취소204와 ACTIVE 보존, 룸 또는 회원의 ACTIVE 겹침0을 검사한다. 503은 충돌 검증 성공으로 세지 않는다. gate는 이 테스트 전용 DB에서만 설치·해제하며 서비스/미리보기 DB를 사용하지 않는다.
+
+로컬 실행·변형 검증·원본 복구·관련 회귀 및 최종 CI의 실제 결과는 [A07 검증 기록](test-results/a07-reservation-create.md)의 같은 날짜 절을 따른다. 이는 CC07/CC12의 명시한 경우를 보강하며 전체 CC·운영 수용 또는 사람 승인의 완료 선언은 아니다.

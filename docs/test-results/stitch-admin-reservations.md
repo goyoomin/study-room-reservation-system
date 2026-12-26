@@ -119,3 +119,25 @@ backend·API·스키마·의존성/lock·일반 예약 정책·라우터·인증
 실제 서버 브라우저와 서버 전체 suite는 로컬 **NOT RUN**이다. 기존 native thread/PID·Docker 자원 장애 이력을 반복하지 않고 최종 동일 HEAD CI5의 전체 서버/JAR·Compose·실제27/모의22/Vitest145 실행을 필수로 확인한다. 실제27개는 기존25개를 보존하고 PC·모바일의 다른 탭 로그아웃2개를 추가한 발견 수이며, 아직 실행하지 않은 검사를 성공으로 기록하지 않는다. 최종 실제 결과는 PR23 검사 탭·이슈22·해당 리뷰 답신을 따른다.
 
 헤드리스 Chromium의 두 페이지가 모두 visible임을 실측했다. 따라서 복귀 이벤트는 window에 명시 전달한다. 실제 E2E는 공유 쿠키·정상 CSRF 로그아웃·서버401·개인정보 제거를 사용하지만 물리 Windows 탭 전환/학교 SSO·운영 HTTPS 수동 검증은 아니다. backend/API·스키마·의존성/lock·예약 정책·라우터/CI는 변경하지 않았다. 기존 미리보기 소스/JAR/계정과 다른 PR은 보존하며 Draft·사람 재검토/승인·실제 dev 병합은 별도다.
+
+
+## 최신 dev·취소/생성 경합 통합의 A09 보존 검증 — 2026-12-26
+
+기준 `481a09765305c6acf1861a9d9a77a1e6dafbfceb`에 PR35 `25c75270614cbca1609e8ee417223fb681aed1f2`를 원본 merge한다. incoming은 dev `bdbc49e`와 `ReservationCancellationRaceHttpTest`의 실제 취소/생성4경합×3회를 포함한다. 새317줄 테스트의 SHA-256 `208a5b92c9edb70c8336f4327344951a30ad683f08ce00a658c2600897e6f3c9`가 PR35 blob과 같다. 원본의 과거 변형/실행 기록은 이력으로 유지하며 이번 실행으로 소급하지 않는다.
+
+협업 문서·테스트 계획2충돌에서 양 부모의 모든 비공백 행 누락0을 확인했다. 전체 프론트 파일은 기준481과 바이트가 같으며, 운영자 세션 확인 전 개인정보 차단·paused/error 가드·같은 계정의 검색 조건 보존·계정 전환 캐시 정리와 기존 단위/모의/실제·모바일 시나리오를 유지한다. 서버 제품·API/ERD·Flyway·의존성/lock·CI/예약 정책도 이번에 추가 변경하지 않는다.
+
+| 실행 | 실제 결과 |
+|---|---|
+| 기준481의 `npm ci`·`npm test -- --maxWorkers=1` | fresh install/Node4+Vitest145 PASS. 통합 후 프론트 전체 바이트 동일 확인 |
+| 통합 작업트리 `./gradlew compileTestJava --no-daemon --console plain --max-workers=1` 및 로컬 JVM 제한 | PASS,8초·compileTestJava 실제 실행. 테스트 실행 성공이 아닌 컴파일 결과 |
+| `npm run typecheck`·`npm run lint`·`npm run build` | 모두 exit0 |
+| `./node_modules/.bin/playwright test --config <로컬 검증 설정> --workers=1` | 모의22개 PASS. 원본 설정/소스 불변·전용4198/절대testDir/outputDir·비모의 실API 역프록시 차단 설정 |
+
+명령은 프론트 관련 `frontend/`, 컴파일은 `backend/`에서 실행했다. 컴파일은 `JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=2 -XX:+UseSerialGC -Dspring.test.context.cache.maxSize=1`, Gradle `-Dorg.gradle.jvmargs=-Xmx256m -XX:MaxMetaspaceSize=192m -XX:ActiveProcessorCount=2`를 추가했다. 검증은 CPU affinity2/worker1로 Java와 브라우저를 순차 실행했다. 단계별 명령 배열·UTC·종료 코드·기준HEAD 및 MERGE_HEAD·로그·보존 지문은 로컬 `studyroom-pr23-cc07-cc12-sync-20261226-evidence`에 보관한다.
+
+기준 프론트 검사 구간은 `2026-12-26T14:13:09.994672+00:00`~`2026-12-26T14:13:38.248818+00:00`, 통합 후 컴파일은 `2026-12-26T14:14:50.734235+00:00`~`2026-12-26T14:14:59.023859+00:00`, 나머지 프론트/모의는 `2026-12-26T14:16:39.244699+00:00`~`2026-12-26T14:17:14.953085+00:00`다. 새 커밋 생성 전 기준HEAD481+MERGE_HEAD25의 작업트리에서 검증한 결과이며 최종 커밋 CI와 구분한다.
+
+로컬 PG/전체 서버 suite·실제 서버 Playwright는 **NOT RUN**이다. 최근 native-thread EAGAIN 및 Docker 연결 중단/미리보기 복구 이력 때문에 기존 서버를 중지하거나 고부하 검사를 반복하지 않았다. 새 통합 HEAD의 CI5에서 전체 서버 test/JAR·Compose·Vitest145·실제 PostgreSQL/JAR Playwright27·모의22의 최신 주요 단계와 원시 로그를 확인한다. 실제 최종 결과는 PR23 검사 탭과 [이슈22](https://github.com/goyoomin/study-room-reservation-system/issues/22)를 따른다.
+
+PR34의 같은 운영자 재확인 시 제한 작성 초안 소실 P2는 별도 수정 요청 상태다. 이 통합은 해당 수정이나 전체 A11/운영 수용·사람 승인·실제 dev 병합·배포의 완료가 아니다. 기존 개인정보 가드와 모든 화면을 보존한 Draft 검토 후보이며, 기존 미리보기 source/JAR·계정/데이터·현재 연결 설정을 바꾸지 않는다.
