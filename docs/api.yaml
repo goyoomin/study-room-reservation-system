@@ -966,7 +966,7 @@ paths:
           $ref: '#/components/responses/500'
         '503':
           $ref: '#/components/responses/503'
-      description: ADMIN 역할 필수. 룸잠금·ACTIVE 확인. 미래·30분경계·최소30분/최대720시간, 여러날·영업외 허용.
+      description: ADMIN 역할 필수. 룸잠금·ACTIVE 확인. 미래 시작·분 단위·종료는 시작보다 나중. 최대 기간 제한 없음, 여러날·영업외 허용.
         활성예약/제한 겹침409, 기존예약 자동취소금지. 생성자/시각·감사.
       parameters:
       - name: X-CSRF-TOKEN
@@ -1461,7 +1461,7 @@ components:
           minLength: 1
           maxLength: 200
           pattern: \S
-      description: 미래 시작, 30분경계, 최소30분~최대720시간. 여러날/영업외 허용, 예약14일범위 미적용.
+      description: 미래 시작, 분 단위, 종료는 시작보다 나중. 별도 최대 기간 없음. 여러날/영업외 허용, 예약14일범위 미적용.
     Closure:
       type: object
       additionalProperties: false
@@ -1819,5 +1819,6 @@ components:
 x-joint-decisions:
   bookingCapacityExceededHttp409: 예약신청 정원초과409는 양측 동의 전달된 세부 계약. 정원축소409는 기존결정.
   closureStartStrictlyFuture: startAt > now 경계해석에 양측 동의 전달됨.
-  closureMax720ElapsedHours: 최대30일을 경과720시간으로 해석하는 세부안에 양측 동의 전달됨.
+  closureMax720ElapsedHours: A01 당시 양측 동의가 전달된 최대30일 해석. 2026-12-25 변경안으로 대체되며 변경안은 상대 리뷰 대기.
+  closureMinuteNoMaximum: 2026-12-25 고유민이 분 단위와 최대 기간 제한 해제를 선택. 송원진 PR 재검토 대기.
   securityVersion: API로 노출하지 않는 DB/세션 철회 설계에 양측 동의 전달됨.

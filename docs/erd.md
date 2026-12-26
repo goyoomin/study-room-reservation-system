@@ -151,6 +151,8 @@ READ COMMITTED, @Transactional, 룸은 PESSIMISTIC_WRITE(SELECT FOR UPDATE).
 
 별도 조회문은 잠금을 얻은 뒤 READ COMMITTED의 최신 커밋 데이터를 읽는다. 가용성 결과를 재사용하지 않는다.
 동일 회원이 다른 룸에 동시에 생성하면 룸 잠금만으로는 직렬화되지 않는다. 회원 배타 제약이 최종 방어선이다.
+A07-3 생성은 룸 다음에 회원 행도 잠가 동일 회원의 다른 룸 요청을 직렬화한다. 배타 제약은 그대로 유지하며
+역순 회원→룸 잠금을 도입하지 않는다. [생성 계약](reservation-create.md)과 [선택 이유](decisions.md)를 따른다.
 사전 조회가 모두 통과해도 INSERT/flush/commit에서 제약 위반이 날 수 있으므로 트랜잭션 **바깥 경계**에서
 SQLSTATE23P01과 내부 제약을 구별해 409 RESERVATION_CONFLICT / MEMBER_RESERVATION_CONFLICT /
 CLOSURE_CONFLICT로 매핑한다. 실패한 트랜잭션 안에서 쿼리를 계속하거나 201을 먼저 보내지 않는다.

@@ -82,7 +82,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
             <div className="auth-input-wrap">
               <input id={'auth-' + name} {...register(name)} required aria-label={labels[name]}
                 type={name.includes('password') && !visiblePasswords[name] ? 'password' : name === 'email' ? 'email' : 'text'}
-                placeholder={name === 'email' ? 'name@example.com' : labels[name] + (name === 'passwordConfirmation' ? '을 다시 입력하세요' : '을 입력하세요')}
+                placeholder={name === 'email' ? 'name@example.com' : name === 'name' ? '이름을 입력하세요' : name === 'passwordConfirmation' ? '비밀번호를 다시 입력하세요' : '비밀번호를 입력하세요'}
                 autoComplete={name === 'email' ? 'username' : name === 'name' ? 'name' : signup ? 'new-password' : 'current-password'}
                 autoCapitalize="none" spellCheck={false} aria-invalid={Boolean(errors[name])}
                 className={name.includes('password') ? 'auth-password-input' : undefined}
@@ -136,7 +136,7 @@ export function AuthNavigation() {
     <nav className="account-nav" aria-label="계정 메뉴">
       {authPage ? <Link className="header-back" to="/"><StudyIcon name="left" width="14" height="14" />스터디룸 목록으로</Link>
         : session.isPending ? <span role="status">계정 확인 중</span> : session.isError ? <Link to="/account">계정 다시 확인</Link> : session.data
-          ? <><Link to="/my-reservations">내 예약</Link>{session.data.role === 'ADMIN' && <Link to="/admin/rooms">스터디룸 관리</Link>}<span className="member-greeting">{session.data.name} 님</span><Link className="account-link" to="/account">내 계정</Link></>
+          ? <><Link to="/my-reservations">내 예약</Link>{session.data.role === 'ADMIN' && <><Link to="/admin/rooms">스터디룸 관리</Link><Link to="/admin/closures">운영 제한</Link></>}<span className="member-greeting">{session.data.name} 님</span><Link className="account-link" to="/account">내 계정</Link></>
           : <span className="auth-menu-inline"><Link to="/login">로그인</Link><span aria-hidden="true">·</span><Link to="/signup">회원가입</Link></span>}
     </nav>
   </div></header>
