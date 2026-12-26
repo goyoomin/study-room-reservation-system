@@ -19,11 +19,16 @@ class ApiContract:
     def __init__(self, spec_path: Path):
         self.spec = yaml.safe_load(spec_path.read_text())
         self._seen = set()
+        self._successful = set()
         self._check_local_refs(self.spec)
 
     @property
     def covered_operations(self):
         return frozenset(self._seen)
+
+    @property
+    def successful_operations(self):
+        return frozenset(self._successful)
 
     def _check_local_refs(self, value):
         if isinstance(value, dict):
@@ -100,4 +105,6 @@ class ApiContract:
                 if self.spec["x-error-codes"][code]["httpStatus"] != status:
                     raise ContractViolation(context + ": 오류 코드와 HTTP 상태 불일치")
         self._seen.add((method, template))
+        if 200 <= status < 300:
+            self._successful.add((method, template))
         return data

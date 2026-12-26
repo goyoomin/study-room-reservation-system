@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { authApi, AuthApiError } from './api'
 import { loginSchema, signupSchema, type SignupInput } from './schema'
 import { replaceSession, useSession } from './session'
+import { StudyIcon } from '../../shared/StudyIcon'
 import './auth.css'
 
 type Mode = 'login' | 'signup'
@@ -18,6 +19,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const navigate = useNavigate()
   const client = useQueryClient()
   const [complete, setComplete] = useState(false)
+  const [visiblePasswords, setVisiblePasswords] = useState<Partial<Record<keyof SignupInput, boolean>>>({})
   const submitting = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const { register, handleSubmit, setError, clearErrors, setFocus, reset, formState: { errors } } = useForm<SignupInput>({
@@ -27,7 +29,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     mutationFn: async (input: SignupInput) => signup ? authApi.signup(input) : authApi.login({ email: input.email, password: input.password }),
     retry: false,
     onSuccess: async (member) => {
-      reset()
+      reset(); setVisiblePasswords({})
       if (signup) { setComplete(true); return }
       // 이전 계정의 개인정보가 담긴 진행 중 조회와 캐시도 모두 폐기한다.
       await replaceSession(client, member)
@@ -59,36 +61,47 @@ export function AuthForm({ mode }: { mode: Mode }) {
     submitting.current = true
     mutation.mutate({ ...raw, ...result.data })
   })(event) }
-  if (complete) return <main className="auth-page"><section className="auth-panel">
+  if (complete) return <main className="auth-page"><section className="auth-panel auth-status-card">
     <h1 ref={heading} tabIndex={-1}>가입이 완료되었습니다</h1>
     <p>등록한 이메일로 로그인해 주세요.</p><Link className="auth-primary" to="/login">로그인하기</Link>
   </section></main>
   const fields: (keyof SignupInput)[] = signup ? ['name', 'email', 'password', 'passwordConfirmation'] : ['email', 'password']
   return <main className="auth-page"><section className="auth-panel" aria-labelledby="auth-title">
-    <Link to="/" className="auth-brand">StudyRoom</Link>
-    <h1 id="auth-title">{signup ? '회원가입' : '로그인'}</h1>
-    <p>{signup ? '계정을 만들고 나에게 맞는 스터디룸을 예약하세요.' : '다음 공부 시간을 준비하세요.'}</p>
-    <form onSubmit={submit} noValidate aria-busy={mutation.isPending}>
-      <fieldset disabled={mutation.isPending}>
-        <legend className="auth-sr-only">{signup ? '회원가입 정보' : '로그인 정보'}</legend>
-        {fields.map(name => <div className="auth-field" key={name}>
-          <label htmlFor={`auth-${name}`}>{labels[name]}</label>
-          <input id={`auth-${name}`} {...register(name)} required
-            type={name.includes('password') ? 'password' : name === 'email' ? 'email' : 'text'}
-            autoComplete={name === 'email' ? 'username' : name === 'name' ? 'name' : signup ? 'new-password' : 'current-password'}
-            autoCapitalize="none" spellCheck={false} aria-invalid={Boolean(errors[name])}
-            aria-describedby={[name === 'password' && signup ? 'auth-password-hint' : '', errors[name] ? `auth-${name}-error` : ''].filter(Boolean).join(' ') || undefined} />
-          {name === 'password' && signup && <p className="auth-hint" id="auth-password-hint">12자 이상, UTF-8 72바이트 이하. 한글은 보통 1자에 3바이트입니다.</p>}
-          {errors[name] && <p className="auth-error" id={`auth-${name}-error`}>{errors[name]?.message}</p>}
-        </div>)}
-        {mutation.isError && <p className="auth-error" role="alert">{errorMessage(mutation.error)}</p>}
-        <button className="auth-primary" type="submit">{mutation.isPending ? '처리 중…' : signup ? '회원가입' : '로그인'}</button>
-      </fieldset>
-    </form>
-    <p className="auth-switch">{signup ? '이미 계정이 있나요? ' : '아직 계정이 없나요? '}
-      <Link to={signup ? '/login' : '/signup'}>{signup ? '로그인하기' : '회원가입하기'}</Link></p>
+    <div className="auth-intro"><h1 id="auth-title">{signup ? '회원가입' : '로그인'}</h1>
+      <p>{signup ? '계정을 만들고 원하는 스터디룸을 예약하세요.' : '스터디룸 예약을 위해 로그인해 주세요.'}</p></div>
+    <div className="auth-card">
+      <nav className="auth-tabs" aria-label="인증 방식">
+        <Link to="/login" aria-current={!signup ? 'page' : undefined}>로그인</Link>
+        <Link to="/signup" aria-current={signup ? 'page' : undefined}>회원가입</Link>
+      </nav>
+      <form onSubmit={submit} noValidate aria-busy={mutation.isPending}>
+        <fieldset disabled={mutation.isPending}>
+          <legend className="auth-sr-only">{signup ? '회원가입 정보' : '로그인 정보'}</legend>
+          {fields.map(name => <div className="auth-field" key={name}>
+            <label htmlFor={'auth-' + name}>{labels[name]} <span className="required-mark" aria-hidden="true">*</span></label>
+            <div className="auth-input-wrap">
+              <input id={'auth-' + name} {...register(name)} required aria-label={labels[name]}
+                type={name.includes('password') && !visiblePasswords[name] ? 'password' : name === 'email' ? 'email' : 'text'}
+                placeholder={name === 'email' ? 'name@example.com' : name === 'name' ? '이름을 입력하세요' : name === 'passwordConfirmation' ? '비밀번호를 다시 입력하세요' : '비밀번호를 입력하세요'}
+                autoComplete={name === 'email' ? 'username' : name === 'name' ? 'name' : signup ? 'new-password' : 'current-password'}
+                autoCapitalize="none" spellCheck={false} aria-invalid={Boolean(errors[name])}
+                className={name.includes('password') ? 'auth-password-input' : undefined}
+                aria-describedby={[name === 'password' && signup ? 'auth-password-hint' : '', errors[name] ? 'auth-' + name + '-error' : ''].filter(Boolean).join(' ') || undefined} />
+              {name.includes('password') && <button className="password-visibility" type="button"
+                aria-label={labels[name] + (visiblePasswords[name] ? ' 숨기기' : ' 표시')} aria-pressed={Boolean(visiblePasswords[name])}
+                onClick={() => setVisiblePasswords(value => ({ ...value, [name]: !value[name] }))}><StudyIcon name="eye" /></button>}
+            </div>
+            {name === 'password' && signup && <p className="auth-hint" id="auth-password-hint">12자 이상, UTF-8 72바이트 이하. 한글은 보통 1자에 3바이트입니다.</p>}
+            {errors[name] && <p className="auth-error" id={'auth-' + name + '-error'}>{errors[name]?.message}</p>}
+          </div>)}
+          {mutation.isError && <p className="auth-error auth-error-banner" role="alert">{errorMessage(mutation.error)}</p>}
+          <button className="auth-primary" type="submit">{mutation.isPending ? '처리 중…' : signup ? '회원가입' : '로그인'}</button>
+        </fieldset>
+      </form>
+    </div>
   </section></main>
 }
+
 export function AccountPage() {
   const session = useSession()
   const client = useQueryClient()
@@ -103,7 +116,7 @@ export function AccountPage() {
       }
     },
   })
-  return <main className="auth-page"><section className="auth-panel"><h1>내 계정</h1>
+  return <main className="auth-page"><section className="auth-panel auth-status-card"><h1>내 계정</h1>
     {session.isPending ? <p role="status">계정 정보를 확인하고 있습니다.</p>
       : session.isError ? <><p role="alert">{errorMessage(session.error)}</p><button onClick={() => void session.refetch()}>다시 확인</button></>
       : !session.data ? <><p>로그인 후 계정 정보를 확인할 수 있습니다.</p><Link to="/login">로그인하기</Link></>
@@ -115,8 +128,17 @@ export function AccountPage() {
 }
 export function AuthNavigation() {
   const session = useSession()
-  return <header className="auth-nav"><Link to="/" className="auth-brand">StudyRoom</Link><nav aria-label="계정 메뉴">
-    {session.isPending ? <span role="status">계정 확인 중</span> : session.isError ? <Link to="/account">계정 다시 확인</Link> : session.data
-      ? <>{session.data.role === 'ADMIN' && <Link to="/admin/reservations">예약 현황</Link>}<Link to="/account">내 계정</Link></> : <><Link to="/login">로그인</Link><Link to="/signup">회원가입</Link></>}
-  </nav></header>
+  const location = useLocation()
+  const authPage = location.pathname === '/login' || location.pathname === '/signup'
+  const adminView = location.pathname === '/admin/reservations' && session.data?.role === 'ADMIN'
+  return <header className={`auth-nav${adminView ? ' admin-console-header' : ''}`}><div className="auth-nav-inner">
+    <Link to="/" className="auth-brand"><span className="brand-mark"><StudyIcon name="book" width="18" height="18" /></span>StudyRoom</Link>{adminView && <span className="admin-console-badge">운영자 콘솔</span>}
+    {!authPage && !adminView && <nav className="primary-nav" aria-label="주 메뉴"><Link to="/" aria-current={location.pathname === '/' ? 'page' : undefined}>스터디룸</Link></nav>}
+    <nav className="account-nav" aria-label="계정 메뉴">
+      {authPage ? <Link className="header-back" to="/"><StudyIcon name="left" width="14" height="14" />스터디룸 목록으로</Link>
+        : session.isPending ? <span role="status">계정 확인 중</span> : session.isError ? <Link to="/account">계정 다시 확인</Link> : session.data
+          ? <>{!adminView && <Link to="/my-reservations">내 예약</Link>}{adminView && <Link to="/">이용자 화면으로</Link>}{!adminView && session.data.role === 'ADMIN' && <><Link to="/admin/rooms">스터디룸 관리</Link><Link to="/admin/reservations">예약 현황</Link></>}{session.data.role === 'ADMIN' && <Link to="/admin/closures">운영 제한</Link>}<span className="member-greeting">{session.data.name} 님</span><Link className="account-link" to="/account">내 계정</Link></>
+          : <span className="auth-menu-inline"><Link to="/login">로그인</Link><span aria-hidden="true">·</span><Link to="/signup">회원가입</Link></span>}
+    </nav>
+  </div></header>
 }
