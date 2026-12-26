@@ -4,6 +4,10 @@
 현재는 개발용 단일 백엔드 실행 기반이다. 프론트 이미지·Nginx·HTTPS·운영 DB 권한 분리·배포는 후속 공동 작업이다.
 담당은 송원진이며 프론트/Actions 취합 담당 고유민과의 공동 파일 영향은 [협업 기록](collaboration.md)에 남긴다.
 
+2026-12-26 최신 개인 통합 기준은 PR27 `b76a439`(dev `bdbc49e` 포함)이다. 룸 관리·내 예약/취소·운영 제한과
+API20개 계약 검증을 포함하며, 기존 Docker 정리15개와 API 계약26개를 합친 Python41개를 CI에서 한 번 실행한다.
+아래2026-12-18 설명과 검증 기록은 당시 이력이다. 실제 dev 병합·사람 승인 및 전체 운영 수용과 구분한다.
+
 2026-12-18 통합 기준은 dev `7da841a`와 PR23 `c7ac5c8`이다. PR10/12/17은 실제 병합됐고,
 PR19/21/23의 승인·dev 병합은 남아 PR25를 초안으로 유지한다. 선행 동기화 `ca5258f`에서는 문서만 변경했다.
 후속 보완은 검사 자원 정리의 일시 연결 장애 처리와 운영자 E2E의 응답 대기 조건이며, 서비스 앱·의존성/lock·Flyway·Docker/Compose는 유지한다.
@@ -109,10 +113,12 @@ docker compose --profile app down
 ## 자동 회귀와 남은 배포 작업
 
 ~~~sh
+python3 -m pip install -r scripts/requirements-docs.txt
 python3 backend/scripts/verify_compose.py
 python3 backend/scripts/verify_build_context.py
 python3 backend/scripts/verify_backend_container.py
 python3 -m unittest discover -s backend/scripts/tests -v
+python3 backend/scripts/verify_api_contract.py
 ~~~
 
 컨텍스트 검사는 고정 가상 파일만 있는 임시 디렉터리에서 실제 Docker CLI가 보내는 tar를 루프백 수신기로 검사한다.
@@ -131,6 +137,7 @@ python3 -m unittest discover -s backend/scripts/tests -v
 외부 데몬 중단의 원인을 해결하거나 무한 재시작하는 기능은 아니다.
 
 backend-test CI가 JAR 검사, 기존 Compose DB 검사, 정리 함수 회귀, 실제 CLI 컨텍스트 검사, 이 8개 실제 컨테이너 검사를 실행한다.
+고정 Python 검사 도구 설치 뒤 API 계약26개·정리15개 전체를 한 번 실행하고 실제 HTTP의20개 operation/정상 응답 계약도 검사한다.
 CI에는 운영 Secrets나 레지스트리 업로드를 추가하지 않는다.
 현재 HTTP 개발 환경의 SESSION_COOKIE_SECURE=false는 HTTPS 운영 배포 전에 반드시 변경한다.
 운영 전에는 프론트 이미지/Nginx 동일 출처, HTTPS/Secure 쿠키, 신뢰 프록시, DB 계정 최소 권한,

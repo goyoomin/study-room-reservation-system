@@ -206,3 +206,16 @@ A06/A08/A10·프론트 이미지/Nginx/HTTPS·운영DB 최소권한·전체A11·
 테스트 종료 후 임의 비밀번호 설정 파일을 제거했다. 기본 checkout·기존 미추적 파일·원래 미리보기 계정과 데이터·다른 worktree를 보존한다.
 이번 보완은 검사 정리와 테스트 대기 경합의 해결이며 외부 Docker 데몬 중단 자체의 근본 원인을 해결했다고 주장하지 않는다.
 최종 커밋의 원격 CI·실제 실행 단계는 PR25 Checks와 이슈24에서 확인하며 상대 승인·PR병합·운영배포는 별도다.
+
+
+## 2026-12-26 최신 dev·A11 계약 통합
+
+기준 PR25 `ee92b74101e35d1fc95155cbebfbbafe1f492dbe`, incoming PR27 `b76a43990e1911404a4ffc72a91918db5bdc4d09`(dev `bdbc49e` 포함). 기존 비실행 개인 작업폴더에서 원본 merge했다. 충돌은 협업 문서3개 블록과 운영자 E2E2개 블록이다. 문서는 양쪽 부모의 비공백 행을 보존했고 E2E는 기존1130c9e의 검색/page1조건 일치와 최신 상세·키보드·SPA 권한 회수/개인정보 검사를 모두 유지한다.
+
+서버 제품/Java 테스트·API/ERD·의존성/lock·실제 브라우저 실행기 및 운영자 E2E 한 파일을 제외한 프론트는 incoming과 동일하다(보호198개). API 검사7파일은 원본과 같고, 정리 helper/15회귀·컨테이너 호출·Dockerfile/Compose/.dockerignore/.env.example은 기존 PR25와 같다. 공통 CI는 고정 Python 도구 설치 후 전체41개를 한 번 실행하도록 중복 단계만 합쳤으며 기존 전체 서버/Compose/context/container/API 및 필수 job/최소 권한을 유지한다.
+
+로컬에서 기준15개와 통합41개 Python 검사, fresh npm ci·타입/린트·문서/API·source-policy7·정적/diff 검사를 실행한다. 실제 명령·시간·exit 결과는 단계별 영수증에 보관하고 최종 결과를 이슈24에 기록한다. Playwright 목록 첫 시도는 필수 E2E_BASE_URL 없이 config가 거절해 실행 전 종료했다. 목록 전용 `http://127.0.0.1:1/` 값을 제공하여27개/10파일을 파싱·나열했으며 서버/브라우저/DB를 시작하거나 접속하지 않았다. 이를 실제27개 통과로 세지 않는다.
+
+이번 로컬 PG/전체 backend/실제 서버 브라우저/이미지 검사는 최근 native-thread·Docker 장애 이력으로 NOT RUN이다. 최종 같은 HEAD CI5에서 실제 전체 서버/JAR·Compose/context/container8·Python41/API20/HTTP151/정상coverage20·최종DB/자기UUID정리·actual27/mock22/Node4/Vitest145의 주요 단계와 원시 로그를 확인하고 PR25 Checks/이슈24에 기록한다. 과거15개·컨테이너/브라우저 성공이나2026-12-18의 두 번 통신 실패 주입을 이번 실행으로 소급하지 않는다. 이번 CI 정상 정리와 단위 검사의 통신 오류 대체를 구분한다.
+
+기존 preview 소스/JAR·계정·프로세스/컨테이너·다른 PR·사용자 파일을 보존하고 PR25 Draft/사람 검토 대기를 유지한다. PR34의 같은 ADMIN 재확인 시 운영 제한 초안/필터 소실 P2는 미해결 차단 조건이며 수정·전파·회귀/상대 승인과 실제 dev 병합·전체A11/A12 운영 수용/Nginx·HTTPS·별도PR29 복원 취합은 남아 있다. 자기 승인·Ready·실제 병합·배포·호스트 서비스 변경은 하지 않는다.

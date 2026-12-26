@@ -76,6 +76,7 @@ def main():
                    DEV_API_PROXY_TARGET=f'http://127.0.0.1:{server_port}')
         prefix = '/jupyter/user/auth-e2e/proxy/absolute/5173/'
         env['E2E_BASE_URL'] = f'http://127.0.0.1:{vite_port}{prefix}'
+        env['E2E_DB_CONTAINER'] = name
         def start(args, cwd, label):
             path = logs / (label + '.log')
             handle = path.open('w'); path.chmod(0o600); handles.append(handle)

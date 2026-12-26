@@ -17,7 +17,35 @@ function setup(ui: React.ReactNode, data?: typeof member) {
 function fill(label: string, value: string) { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(authApi.me).mockResolvedValue(null) })
 
+it.each(['/', '/admin/reservations'])('운영자 메뉴에서 운영 제한으로 이동한다 (%s)', async pathname => {
+  const admin = { ...member, role: 'ADMIN' as const }
+  vi.mocked(authApi.me).mockResolvedValue(admin)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(memberKey, admin)
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[pathname]}><AuthNavigation /></MemoryRouter></QueryClientProvider>)
+  const menu = within(screen.getByRole('navigation', { name: '계정 메뉴' }))
+  expect(await menu.findByRole('link', { name: '운영 제한' })).toHaveAttribute('href', '/admin/closures')
+  if (pathname === '/admin/reservations') {
+    expect(menu.getByRole('link', { name: '이용자 화면으로' })).toHaveAttribute('href', '/')
+  } else {
+    expect(menu.getByRole('link', { name: '예약 현황' })).toHaveAttribute('href', '/admin/reservations')
+    expect(menu.getByRole('link', { name: '스터디룸 관리' })).toHaveAttribute('href', '/admin/rooms')
+  }
+})
+
 describe('인증 화면', () => {
+  it('비밀번호 보기 전환은 입력을 보존하고 로그인 요청을 보내지 않는다', () => {
+    setup(<AuthForm mode="login" />)
+    fill('비밀번호', 'Test-only-pass')
+    const input = screen.getByLabelText('비밀번호')
+    expect(input).toHaveAttribute('type', 'password')
+    fireEvent.click(screen.getByRole('button', { name: '비밀번호 표시' }))
+    expect(input).toHaveAttribute('type', 'text')
+    expect(input).toHaveValue('Test-only-pass')
+    fireEvent.click(screen.getByRole('button', { name: '비밀번호 숨기기' }))
+    expect(input).toHaveAttribute('type', 'password')
+    expect(authApi.login).not.toHaveBeenCalled()
+  })
   it('가입 폼의 라벨·확인 암호·UTF8 바이트 검증을 제공한다', async () => {
     setup(<AuthForm mode="signup" />)
     fill('이름', '가상회원'); fill('이메일', 'member@example.test'); fill('비밀번호', '가'.repeat(25)); fill('비밀번호 확인', '가'.repeat(25))
@@ -76,7 +104,7 @@ describe('인증 화면', () => {
     fireEvent.click(await screen.findByRole('button', { name: '로그아웃' }))
     await waitFor(() => expect(authApi.logout).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(client.getQueryData(memberKey)).toBeNull())
-    expect(await within(screen.getByRole('navigation', { name: '계정 메뉴' })).findByRole('link', { name: '로그인' })).toBeVisible()
+    expect(await within(screen.getByRole('navigation', { name: '계정 메뉴' })).findByRole('link', { name: '스터디룸 목록으로' })).toHaveAttribute('href', '/')
     expect(client.getQueryData(['reservations', 'private'])).toBeUndefined()
   })
 })
