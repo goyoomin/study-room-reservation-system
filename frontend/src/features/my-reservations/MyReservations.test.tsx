@@ -99,3 +99,17 @@ describe('내 예약 API', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
 })
+
+
+it('취소 후 운영 현황에 돌아가면 30초 캐시 대신 취소 상태를 다시 읽는다',async()=>{
+  vi.mocked(myReservationApi.detail).mockResolvedValueOnce(reservation).mockResolvedValue(cancelled)
+  vi.mocked(myReservationApi.cancel).mockResolvedValue()
+  const client=setup(`/my-reservations/${reservation.id}`)
+  const key=['admin','reservations','1',{sort:'startAt,asc',page:0,size:20}]
+  client.setQueryData(key,{content:[{...reservation,memberName:'가상회원'}],page:0,size:20,totalElements:1})
+  await screen.findByText('가상 룸')
+  fireEvent.click(screen.getByRole('button',{name:'예약 취소'}));fireEvent.click(screen.getByRole('button',{name:'취소 확인'}))
+  await screen.findByText('취소됨')
+  const next=await client.fetchQuery({queryKey:key,staleTime:30000,queryFn:async()=>({content:[{...cancelled,memberName:'가상회원'}],page:0,size:20,totalElements:1})})
+  expect(next.content[0].status).toBe('CANCELLED')
+})
