@@ -18,6 +18,13 @@ function fill(label: string, value: string) { fireEvent.change(screen.getByLabel
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(authApi.me).mockResolvedValue(null) })
 
 describe('인증 화면', () => {
+  it('운영자는 내 예약과 룸 관리 및 운영 제한 메뉴를 모두 이용할 수 있다', async () => {
+    vi.mocked(authApi.me).mockResolvedValue({ ...member, role: 'ADMIN' })
+    setup(<AuthNavigation />)
+    expect(await screen.findByRole('link', { name: '내 예약' })).toHaveAttribute('href', '/my-reservations')
+    expect(screen.getByRole('link', { name: '스터디룸 관리' })).toHaveAttribute('href', '/admin/rooms')
+    expect(screen.getByRole('link', { name: '운영 제한' })).toHaveAttribute('href', '/admin/closures')
+  })
   it('비밀번호 보기 전환은 입력을 보존하고 로그인 요청을 보내지 않는다', () => {
     setup(<AuthForm mode="login" />)
     fill('비밀번호', 'Test-only-pass')
