@@ -88,3 +88,34 @@
 프론트 명령은 `frontend/`, 그 외는 루트다. 실행 구간 `2026-12-25T19:40:37.732722+00:00` ~ `2026-12-25T19:41:39.737367+00:00`. Linux ARM64 Jupyter/CPU affinity2/브라우저 worker1로 순차 실행했다. 명령 배열·SHA·UTC·종료 코드·원시 로그는 로컬 `studyroom-pr33-propagation-20261225-evidence/pr23`에 보존한다. 로컬 실제 서버 브라우저와 서버 전체 suite는 기존 native thread/PID·Docker 자원 장애 이력 및 서버 코드 변경 없음에 따라 **NOT RUN**이다. 최종 동일 HEAD CI5에서 서버 전체/JAR·Compose·실제 Playwright25·모의20·Vitest129의 실제 단계와 로그를 별도로 확인한다. 과거 성공 기록을 이번 커밋 성공으로 소급하지 않는다. 최종 결과는 PR23 검사 탭과 이슈22에 기록한다.
 
 backend·API·스키마·의존성/lock·일반 예약 정책·라우터·인증 세션·실제 E2E 실행기/모바일 목록은 이 PR의 전파 전 부모와 같다. 기존 USER/ADMIN 예약·운영 제한 등 해당 기능의 실행 검사도 유지한다. 실행 중인 기존 미리보기 소스/JAR·계정과 사용자 초안을 보존하며 각 PR의 Draft/사람 검토 대기를 유지한다. 사람 승인·실제 dev 병합·전체 운영 수용·배포는 별도다.
+
+
+## 2026-12-26 PR23 신규 P1/P2 리뷰 보완
+
+고유민 리뷰6512813129, 기준 부모 `43bd9dda592fd7474a64547674c1657d8021e5f5`. P1은 신선한 ADMIN/예약 캐시로 진입할 때 서버 확인 전에 이전 예약자 표시, P2는 화면 밖 세션 변경 시 운영 제한 캐시 정리 누락이다. 서버 인증 우회나 새 개인정보의 무단 서버 조회를 확인했다는 의미는 아니다. 제품/테스트 커밋은 `9c01612855ee80552eb0864357e4cff51ff18490`이며 아래 마지막 실행 작업트리의6개 프론트 파일과 해당 커밋 파일의 SHA256이 일치함을 대조했다. 영수증 HEAD43bd는 실행 당시 바닥 커밋이며 미커밋 수정 상태를 숨기지 않는다.
+
+### 실패와 단계별 보완
+
+1. 최초 새 단위14개 중12실패/2통과. 진입/탭 복귀 전 예약자·상세·검색 노출과 제한 캐시/요청 잔류를 실제 QueryClient·API 경계에서 재현했다.
+2. P1 가드 적용 후3실패/11통과로 P2 세 경우만 남았다. 개인 정리 접두사에 `admin-closures`를 추가한 뒤14개 모두 통과했다. 기존 운영자 테스트의 세션 fixture는 전달된 member를 실제 `auth/me` 응답으로도 설정해 새 확인 호출과 일치시켰으며 기존 권한/오류/캐시 단언을 제거하지 않았다.
+3. 추가 회귀에서 오래된 목록이 focus 재확인보다 먼저 재요청되는1실패를 확인했다. 목록의 독립 focus/reconnect 재조회를 끄고 세션 확인 후 mount 시 조회하도록 했다.
+4. 동일 계정의 적용 조건 소실과 offline paused에서 확인 전 캐시 표시2실패를 확인했다. 개인정보 없는 검색 조건 상태만 계정 키로 보존하고 개인 조회·상세는 확인 중에 닫으며 paused도 확인 중으로 취급했다. 최종 새 단위16개 모두 통과했다.
+5. 첫 모의 브라우저는21통과/1실패였다. 테스트가 문서에 전달한 non-bubbling 복귀 이벤트가 window 구독기에 도달하지 않아 요청 대기가 시간 초과했다. 실제 설치된 query-core의 window 이벤트 구독을 확인하고 모의/실제 Playwright 모두 window로 명시 전달하도록 수정했다. 원래 실패 로그·오류 context는 `first-mock-failed`에 보존했다. 최종 모의22개가 통과했다.
+
+### 마지막 로컬 결과
+
+| 명령 | 실제 결과 |
+|---|---|
+| 기준 fresh `npm ci`, 기준 `npm test -- --maxWorkers=1` | exit0, Node4/Vitest129 PASS |
+| `npm exec -- vitest run src/features/admin/reservations/session-privacy.test.tsx --maxWorkers=1` | 최종16개 PASS, 실패·skip0 |
+| `npm test -- --maxWorkers=1` | Node4/Vitest145 PASS |
+| `npm run typecheck`, `npm run lint`, `npm run build` | 모두 exit0 |
+| `npm run test:browser -- --workers=1` | 모의 Playwright22개 PASS,20.0초 |
+| `python3 scripts/validate_docs.py` | exit0, 문서 추가 후 재검증 |
+| `python3 -m unittest discover -s scripts/tests -v` | PR 경로7개 PASS |
+
+프론트 명령은 `frontend/`, 그 외는 루트다. 마지막 실행 구간 `2026-12-26T06:46:30.774097+00:00` ~ `2026-12-26T06:47:34.356236+00:00`. Linux ARM64 Jupyter, CPU affinity2/브라우저 worker1로 순차 실행했다. 원래 RED·중간 성공·추가 실패·마지막 성공은 로컬 `studyroom-pr23-session-review-20261226-evidence`의 단계별 영수증/명령 배열/UTC/로그와 파일 SHA에 보존한다. 선택 실행의 skipped14개는 의도한 실패 재현 범위이며 마지막 전체 성공과 구분한다.
+
+실제 서버 브라우저와 서버 전체 suite는 로컬 **NOT RUN**이다. 기존 native thread/PID·Docker 자원 장애 이력을 반복하지 않고 최종 동일 HEAD CI5의 전체 서버/JAR·Compose·실제27/모의22/Vitest145 실행을 필수로 확인한다. 실제27개는 기존25개를 보존하고 PC·모바일의 다른 탭 로그아웃2개를 추가한 발견 수이며, 아직 실행하지 않은 검사를 성공으로 기록하지 않는다. 최종 실제 결과는 PR23 검사 탭·이슈22·해당 리뷰 답신을 따른다.
+
+헤드리스 Chromium의 두 페이지가 모두 visible임을 실측했다. 따라서 복귀 이벤트는 window에 명시 전달한다. 실제 E2E는 공유 쿠키·정상 CSRF 로그아웃·서버401·개인정보 제거를 사용하지만 물리 Windows 탭 전환/학교 SSO·운영 HTTPS 수동 검증은 아니다. backend/API·스키마·의존성/lock·예약 정책·라우터/CI는 변경하지 않았다. 기존 미리보기 소스/JAR/계정과 다른 PR은 보존하며 Draft·사람 재검토/승인·실제 dev 병합은 별도다.
