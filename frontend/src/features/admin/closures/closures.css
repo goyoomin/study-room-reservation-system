@@ -1,0 +1,12 @@
+.closures { display: grid; gap: 24px; }
+.closures fieldset { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; }
+.closures input, .closures select, .closures textarea { max-width: 100%; min-height: 44px; padding: 8px; font: inherit; }
+.closures textarea { min-height: 80px; }
+.closures nav { margin-top: 16px; }
+.closure-list { list-style: none; padding: 0; display: grid; gap: 12px; }
+.closure-list li { padding: 16px; border: 1px solid #d5dce4; border-radius: 8px; overflow-wrap: anywhere; }
+.closure-list p { margin: 8px 0; white-space: pre-wrap; }
+.closure-list li > button { margin-left: 12px; }
+.closures > *, .closures section, .closures fieldset, .closure-list li { min-width: 0; }
+.closures fieldset { grid-template-columns: minmax(0, 1fr); }
+.closures input, .closures select, .closures textarea { min-width: 0; width: 100%; }

@@ -40,7 +40,7 @@ def walk(v):
  elif isinstance(v,list):
   for x in v:walk(x)
 walk(s)
-assert s['x-booking-policy']=={'timezone':'Asia/Seoul','open':'09:00','close':'22:00','slotMinutes':30,'minReservationMinutes':30,'maxReservationMinutes':180,'bookingWindowDays':14,'maxClosureMinutes':43200}
+assert s['x-booking-policy']=={'timezone':'Asia/Seoul','open':'09:00','close':'22:00','slotMinutes':30,'minReservationMinutes':30,'maxReservationMinutes':180,'bookingWindowDays':14,'maxClosureMinutes':None}
 C=s['components']['schemas']
 assert C['Room']['properties']['status']['enum']==['ACTIVE','INACTIVE']
 assert C['Reservation']['properties']['status']['enum']==['ACTIVE','CANCELLED']

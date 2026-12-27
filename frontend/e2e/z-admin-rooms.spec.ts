@@ -25,7 +25,7 @@ test('운영자 세션으로 룸 등록·수정·비활성화·재활성화', as
   // 같은 QueryClient에서 공개 목록·상세·가용성 캐시를 채운다.
   await page.getByRole('banner').getByRole('link', { name: 'StudyRoom', exact: true }).click()
   await page.getByRole('link', { name: new RegExp(roomName) }).click()
-  await expect(page.getByRole('heading', { name: '예약 가능 시간' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '2. 시작 및 종료 시간 선택' })).toBeVisible()
   await expect(page.getByLabel('이용 날짜')).toBeVisible()
   await page.getByRole('link', { name: '스터디룸 관리' }).click()
   await page.getByRole('button', { name: `${roomName} 수정` }).click()

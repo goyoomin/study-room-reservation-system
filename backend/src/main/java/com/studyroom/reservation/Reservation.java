@@ -52,5 +52,31 @@ public class Reservation {
 
     protected Reservation() {}
 
+    public static Reservation book(long memberId, long roomId, Instant startAt, Instant endAt,
+            int attendeeCount, Instant now) {
+        var reservation = new Reservation();
+        reservation.memberId = memberId;
+        reservation.roomId = roomId;
+        reservation.startAt = startAt;
+        reservation.endAt = endAt;
+        reservation.attendeeCount = attendeeCount;
+        reservation.status = Status.ACTIVE;
+        reservation.createdAt = now;
+        reservation.updatedAt = now;
+        return reservation;
+    }
+
+    public Long getId() { return id; }
+    public Long getMemberId() { return memberId; }
+    public Long getRoomId() { return roomId; }
+    public Instant getStartAt() { return startAt; }
+    public Instant getEndAt() { return endAt; }
+    public int getAttendeeCount() { return attendeeCount; }
+    public Status getStatus() { return status; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
+    public Instant getCancelledAt() { return cancelledAt; }
+    public Long getCancelledBy() { return cancelledBy; }
+
     public enum Status { ACTIVE, CANCELLED }
 }
