@@ -7,7 +7,7 @@
 
 - `/api/v1/auth/csrf`: 익명 세션과 X-CSRF-TOKEN 발급. 가입·로그인에도 CSRF가 필요하다.
 - `/api/v1/auth/signup`: USER 생성·201, 자동 로그인 없음. 이름 경계 공백 제거, DB 함수로 이메일 trim/lower,
-  비밀번호 최소12 유니코드 문자·UTF-8 72바이트 이하·확인값 일치·BCrypt cost12 저장. 확인값은 미저장.
+  비밀번호 최소8 Unicode 코드포인트·영문 대/소문자·숫자·ASCII 특수기호 중3종류 이상·UTF-8 72바이트 이하·확인값 일치·BCrypt cost12 저장. 확인값은 미저장.
   알 수 없는 필드400, DB UNIQUE 최종 판정에 의한 중복409. 비밀번호 공백은 보존한다.
 - `/api/v1/auth/login`: 이메일/비밀번호 검증·200, 세션 ID 변경·SecurityContext 명시 저장·CSRF 폐기/재조회.
   없는 이메일에도 같은 비용의 더미 해시를 검증하고 동일401을 반환한다.
@@ -103,3 +103,11 @@ python3 backend/scripts/verify_auth_e2e.py
 - [Spring Security 세션 저장](https://docs.spring.io/spring-security/reference/servlet/authentication/session-management.html): 직접 로그인 처리 시 저장소 명시 사용.
 - [Spring Security CSRF](https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html): 익명 변경 요청 보호와 로그인/로그아웃 뒤 토큰 갱신.
 - [pgJDBC 오류 상세 설정](https://jdbc.postgresql.org/documentation/publicapi/org/postgresql/PGProperty.html): LOG_SERVER_ERROR_DETAIL.
+
+## 2026-12-27 신규 비밀번호 정책(D16)
+
+가입과 최초 운영자 생성은8코드포인트/4종류 중3종류/UTF-8 72바이트 이하를 요구한다. ASCII영문 대문자·소문자·숫자·공백 제외 기호32개로 종류를 세고, 비ASCII나 공백은 종류 수에 포함하지 않지만 원문은 보존한다.8자리 `Abcdef12`처럼 특수문자가 없어도 나머지3종류면 허용하며 네 종류를 모두 강제하지 않는다.
+
+기존 로그인과 set-role 작업자 인증은 종전1문자 이상/72바이트 이하만 검사한다. 기존 저장 hash·회원·세션을 자동 변경하거나 비밀번호 재설정을 요구하지 않는다. 새 가입 거절은400 VALIDATION_ERROR이며 비밀번호/확인값은 응답·로그·저장 결과에 노출하지 않는다.
+
+실제 신규8자 가입/로그인,12자 단순암호 거절·추가계정/감사 없음, 기존 단순암호의 사용자 로그인/운영자 권한 변경 인증,72/73바이트·공백 보존을 실제PG HTTP/관리 서비스에서 검사한다. PC·모바일 브라우저도 실제8자 가입/로그인과 클라이언트 차단을 확인한다. 최신 구현·명세·실행 결과는 [검증 기록](test-results/password-policy.md)을 따른다. 이전 절의 A03 구현 당시 테스트 범위는 역사 기록이며 이번 전체 서비스 수용 완료로 해석하지 않는다.

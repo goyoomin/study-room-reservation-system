@@ -82,7 +82,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
             <div className="auth-input-wrap">
               <input id={'auth-' + name} {...register(name)} required aria-label={labels[name]}
                 type={name.includes('password') && !visiblePasswords[name] ? 'password' : name === 'email' ? 'email' : 'text'}
-                placeholder={name === 'email' ? 'name@example.com' : labels[name] + (name === 'passwordConfirmation' ? '을 다시 입력하세요' : '을 입력하세요')}
+                placeholder={name === 'email' ? 'name@example.com' : name === 'name' ? '이름을 입력하세요' : name === 'passwordConfirmation' ? '비밀번호를 다시 입력하세요' : '비밀번호를 입력하세요'}
                 autoComplete={name === 'email' ? 'username' : name === 'name' ? 'name' : signup ? 'new-password' : 'current-password'}
                 autoCapitalize="none" spellCheck={false} aria-invalid={Boolean(errors[name])}
                 className={name.includes('password') ? 'auth-password-input' : undefined}
@@ -91,7 +91,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
                 aria-label={labels[name] + (visiblePasswords[name] ? ' 숨기기' : ' 표시')} aria-pressed={Boolean(visiblePasswords[name])}
                 onClick={() => setVisiblePasswords(value => ({ ...value, [name]: !value[name] }))}><StudyIcon name="eye" /></button>}
             </div>
-            {name === 'password' && signup && <p className="auth-hint" id="auth-password-hint">12자 이상, UTF-8 72바이트 이하. 한글은 보통 1자에 3바이트입니다.</p>}
+            {name === 'password' && signup && <p className="auth-hint" id="auth-password-hint">8자 이상, 영문 대문자·소문자·숫자·특수문자 중 3종류 이상. UTF-8 72바이트 이하이며 한글은 보통 1자에 3바이트입니다.</p>}
             {errors[name] && <p className="auth-error" id={'auth-' + name + '-error'}>{errors[name]?.message}</p>}
           </div>)}
           {mutation.isError && <p className="auth-error auth-error-banner" role="alert">{errorMessage(mutation.error)}</p>}
@@ -130,13 +130,14 @@ export function AuthNavigation() {
   const session = useSession()
   const location = useLocation()
   const authPage = location.pathname === '/login' || location.pathname === '/signup'
-  return <header className="auth-nav"><div className="auth-nav-inner">
-    <Link to="/" className="auth-brand"><span className="brand-mark"><StudyIcon name="book" width="18" height="18" /></span>StudyRoom</Link>
-    {!authPage && <nav className="primary-nav" aria-label="주 메뉴"><Link to="/" aria-current={location.pathname === '/' ? 'page' : undefined}>스터디룸</Link></nav>}
+  const adminView = location.pathname === '/admin/reservations' && session.data?.role === 'ADMIN'
+  return <header className={`auth-nav${adminView ? ' admin-console-header' : ''}`}><div className="auth-nav-inner">
+    <Link to="/" className="auth-brand"><span className="brand-mark"><StudyIcon name="book" width="18" height="18" /></span>StudyRoom</Link>{adminView && <span className="admin-console-badge">운영자 콘솔</span>}
+    {!authPage && !adminView && <nav className="primary-nav" aria-label="주 메뉴"><Link to="/" aria-current={location.pathname === '/' ? 'page' : undefined}>스터디룸</Link></nav>}
     <nav className="account-nav" aria-label="계정 메뉴">
       {authPage ? <Link className="header-back" to="/"><StudyIcon name="left" width="14" height="14" />스터디룸 목록으로</Link>
         : session.isPending ? <span role="status">계정 확인 중</span> : session.isError ? <Link to="/account">계정 다시 확인</Link> : session.data
-          ? <><Link to="/my-reservations">내 예약</Link>{session.data.role === 'ADMIN' && <Link to="/admin/rooms">스터디룸 관리</Link>}<span className="member-greeting">{session.data.name} 님</span><Link className="account-link" to="/account">내 계정</Link></>
+          ? <>{!adminView && <Link to="/my-reservations">내 예약</Link>}{adminView && <Link to="/">이용자 화면으로</Link>}{!adminView && session.data.role === 'ADMIN' && <><Link to="/admin/rooms">스터디룸 관리</Link><Link to="/admin/reservations">예약 현황</Link></>}{session.data.role === 'ADMIN' && <Link to="/admin/closures">운영 제한</Link>}<span className="member-greeting">{session.data.name} 님</span><Link className="account-link" to="/account">내 계정</Link></>
           : <span className="auth-menu-inline"><Link to="/login">로그인</Link><span aria-hidden="true">·</span><Link to="/signup">회원가입</Link></span>}
     </nav>
   </div></header>

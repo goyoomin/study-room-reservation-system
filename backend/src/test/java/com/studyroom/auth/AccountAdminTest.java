@@ -21,6 +21,7 @@ class AccountAdminTest {
     @Autowired AccountAdminService admin;
     @Autowired AuthService auth;
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
     static final String PASSWORD = "Test-admin-pass-2026!";
     @BeforeEach void clean() { jdbc.execute("truncate table members, audit_logs restart identity cascade"); }
     void signup(String email) { auth.signup(new AuthInputs.Signup("가상회원", email, PASSWORD, PASSWORD)); }
@@ -33,6 +34,25 @@ class AccountAdminTest {
         assertThat(jdbc.queryForObject("select count(*) from members", Long.class)).isEqualTo(1L);
         assertThat(jdbc.queryForObject("select actor_type from audit_logs", String.class)).isEqualTo("SYSTEM");
         assertThat(jdbc.queryForObject("select changes::text from audit_logs", String.class)).doesNotContain(PASSWORD, "email", "password");
+    }
+    @Test void bootstrapAppliesNewPolicyWithoutCreatingWeakAccountOrAudit() {
+        assertThatThrownBy(() -> admin.bootstrap("weak@example.test", "가상운영자", "abcdefghijkl"))
+                .isInstanceOf(AuthFailure.class);
+        assertThat(jdbc.queryForObject("select count(*) from members", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from audit_logs", Long.class)).isZero();
+        var created = admin.bootstrap("short@example.test", "가상운영자", "Abcdef12");
+        assertThat(created.role()).isEqualTo(Member.Role.ADMIN);
+        assertThat(jdbc.queryForObject("select count(*) from members", Long.class)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("select count(*) from audit_logs", Long.class)).isEqualTo(1L);
+    }
+    @Test void existingLowComplexityAdminCanAuthenticateRoleChange() {
+        String legacy = "legacy-lowercase-password";
+        jdbc.update("insert into members(email,password_hash,name,role) values (?,?,?,?)",
+                "legacy@example.test", encoder.encode(legacy), "기존가상운영자", "ADMIN");
+        signup("target@example.test");
+        admin.changeRole("legacy@example.test", legacy, "target@example.test", Member.Role.ADMIN);
+        assertThat(jdbc.queryForObject("select role from members where email='target@example.test'", String.class)).isEqualTo("ADMIN");
+        assertThat(jdbc.queryForObject("select count(*) from members where role='ADMIN'", Long.class)).isEqualTo(2L);
     }
     @Test void bootstrapDoesNotPromoteAnExistingUser() {
         signup("existing@example.test");

@@ -17,6 +17,22 @@ function setup(ui: React.ReactNode, data?: typeof member) {
 function fill(label: string, value: string) { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(authApi.me).mockResolvedValue(null) })
 
+it.each(['/', '/admin/reservations'])('운영자 메뉴에서 운영 제한으로 이동한다 (%s)', async pathname => {
+  const admin = { ...member, role: 'ADMIN' as const }
+  vi.mocked(authApi.me).mockResolvedValue(admin)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(memberKey, admin)
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[pathname]}><AuthNavigation /></MemoryRouter></QueryClientProvider>)
+  const menu = within(screen.getByRole('navigation', { name: '계정 메뉴' }))
+  expect(await menu.findByRole('link', { name: '운영 제한' })).toHaveAttribute('href', '/admin/closures')
+  if (pathname === '/admin/reservations') {
+    expect(menu.getByRole('link', { name: '이용자 화면으로' })).toHaveAttribute('href', '/')
+  } else {
+    expect(menu.getByRole('link', { name: '예약 현황' })).toHaveAttribute('href', '/admin/reservations')
+    expect(menu.getByRole('link', { name: '스터디룸 관리' })).toHaveAttribute('href', '/admin/rooms')
+  }
+})
+
 describe('인증 화면', () => {
   it('비밀번호 보기 전환은 입력을 보존하고 로그인 요청을 보내지 않는다', () => {
     setup(<AuthForm mode="login" />)
@@ -34,11 +50,25 @@ describe('인증 화면', () => {
     setup(<AuthForm mode="signup" />)
     fill('이름', '가상회원'); fill('이메일', 'member@example.test'); fill('비밀번호', '가'.repeat(25)); fill('비밀번호 확인', '가'.repeat(25))
     fireEvent.click(screen.getByRole('button', { name: '회원가입' }))
-    expect(await screen.findByText(/12자 이상, UTF-8 72바이트 이하로 입력/)).toBeVisible()
+    expect(await screen.findByText(/8자 이상.*UTF-8 72바이트 이하로 입력/)).toBeVisible()
     expect(authApi.signup).not.toHaveBeenCalled()
     fill('비밀번호', 'Test-only-pass'); fill('비밀번호 확인', 'different-pass')
     fireEvent.click(screen.getByRole('button', { name: '회원가입' }))
     expect(await screen.findByText('비밀번호가 일치하지 않습니다.')).toBeVisible()
+  })
+  it('12자리 약한 암호는 요청을 차단하고8자리 세종류 암호는 원문으로 전송한다', async () => {
+    vi.mocked(authApi.signup).mockResolvedValue(member)
+    setup(<AuthForm mode="signup" />)
+    fill('이름', '가상회원'); fill('이메일', member.email)
+    fill('비밀번호', 'Abcdefghijkl'); fill('비밀번호 확인', 'Abcdefghijkl')
+    fireEvent.click(screen.getByRole('button', { name: '회원가입' }))
+    expect(await screen.findByText(/3종류 이상.*입력해 주세요/)).toBeVisible()
+    expect(authApi.signup).not.toHaveBeenCalled()
+    fill('비밀번호', 'Abcdef12'); fill('비밀번호 확인', 'Abcdef12')
+    fireEvent.click(screen.getByRole('button', { name: '회원가입' }))
+    expect(await screen.findByRole('heading', { name: '가입이 완료되었습니다' })).toBeVisible()
+    expect(authApi.signup).toHaveBeenCalledWith(expect.objectContaining({ password: 'Abcdef12', passwordConfirmation: 'Abcdef12' }))
+    expect(authApi.signup).toHaveBeenCalledTimes(1)
   })
   it('가입 성공 후 자동 로그인 없이 로그인 링크를 제공하고 암호 입력을 지운다', async () => {
     vi.mocked(authApi.signup).mockResolvedValue(member)
