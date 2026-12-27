@@ -10,7 +10,7 @@ export async function replaceSession(client: QueryClient, member: Awaited<Return
   client.getMutationCache().clear()
   client.setQueryData(memberKey, member)
 }
-export function useSession() {
+export function useSession(verify = false) {
   const client = useQueryClient()
   return useQuery({ queryKey: memberKey, queryFn: async ({ signal }) => {
     const member = await authApi.me(signal)
@@ -18,13 +18,19 @@ export function useSession() {
     const previous = client.getQueryData<Awaited<ReturnType<typeof authApi.me>>>(memberKey)
     if (previous?.id !== member?.id || previous?.role !== member?.role) {
       // 화면이 닫혀 있어도 이전 세션의 개인정보 조회와 캐시는 남기지 않는다.
-      const privateQueries = { predicate: (query: Query) => query.queryKey[0] === 'admin' || query.queryKey[0] === 'reservations' }
+      const privateQueries = { predicate: (query: Query) => ['admin', 'admin-closures', 'reservations', 'my-reservations', 'my-reservation'].includes(String(query.queryKey[0])) }
       await client.cancelQueries(privateQueries)
       signal.throwIfAborted()
       client.removeQueries(privateQueries)
       client.getMutationCache().clear()
     }
     return member
-  }, retry: false, staleTime: 30_000,
+  }, retry: false, staleTime: verify ? 0 : 30_000,
+    refetchOnMount: verify ? 'always' : true, refetchOnWindowFocus: verify ? 'always' : true,
     enabled: typeof window !== 'undefined' })
+}
+
+/** 개인정보 화면은 진입·탭 복귀 때 세션을 다시 확인한다. */
+export function useVerifiedSession() {
+  return useSession(true)
 }

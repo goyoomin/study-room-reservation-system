@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 from api_contract import ApiContract, ContractViolation
+from management_contract import verify_management_contract
 
 ROOT = Path(__file__).resolve().parents[2]
 IMPLEMENTED = frozenset({
@@ -25,8 +26,6 @@ IMPLEMENTED = frozenset({
     ("get", "/api/v1/rooms"), ("get", "/api/v1/rooms/{roomId}"),
     ("get", "/api/v1/rooms/{roomId}/availability"), ("post", "/api/v1/reservations"),
     ("get", "/api/v1/admin/reservations"),
-})
-PLANNED = frozenset({
     ("get", "/api/v1/reservations/me"), ("get", "/api/v1/reservations/{reservationId}"),
     ("delete", "/api/v1/reservations/{reservationId}"),
     ("get", "/api/v1/admin/rooms"), ("post", "/api/v1/admin/rooms"),
@@ -34,6 +33,7 @@ PLANNED = frozenset({
     ("get", "/api/v1/admin/closures"), ("post", "/api/v1/admin/closures"),
     ("delete", "/api/v1/admin/closures/{closureId}"),
 })
+PLANNED = frozenset()
 
 
 def free_port():
@@ -86,7 +86,7 @@ class Client:
         self.http = urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), _RejectRedirects())
 
-    def request(self, method, template, status, *, path=None, body=None, csrf=False):
+    def request(self, method, template, status, *, path=None, body=None, csrf=False, code=None):
         headers = {"Content-Type": "application/json"}
         if csrf:
             token = self.request("get", "/api/v1/auth/csrf", 200)
@@ -111,6 +111,8 @@ class Client:
                 assert data["traceId"], "Problem 추적 식별자 누락"
             if status == 429:
                 assert response.headers.get("Retry-After", "").isdigit(), "429 재시도 헤더 누락"
+            if code is not None:
+                assert data["code"] == code, "기대한 서비스 오류 코드와 실제 코드가 다릅니다: " + template
             self.response_count += 1
             return data
 
@@ -242,6 +244,9 @@ def main():
             empty = admin.request("get", admin_template, 200, path=admin_template + "?" + query + "&page=99")
             assert empty["totalElements"] == 1 and empty["content"] == []
             admin.request("get", admin_template, 400, path=admin_template + "?size=101")
+            verify_management_contract(anonymous, member, admin, sql, account=account,
+                                       reservation=reservation, room_id=room_id, tomorrow=tomorrow,
+                                       availability_path=availability_path, booking=booking)
             member.request("post", "/api/v1/auth/logout", 204, csrf=True)
             member.request("get", "/api/v1/auth/me", 401)
             limited_email = "limit-" + uuid.uuid4().hex + "@example.test"
@@ -251,14 +256,15 @@ def main():
             anonymous.request("post", "/api/v1/auth/login", 429,
                               body={"email": limited_email, "password": "wrong-fake-password"}, csrf=True)
             assert sql("SELECT count(*) FROM reservations WHERE status='ACTIVE';") == "1"
-            assert sql("SELECT count(*) FROM reservations WHERE member_id=" + account["id"] + ";") == "1"
+            assert sql("SELECT count(*) FROM reservations WHERE member_id=" + account["id"] + ";") == "2"
             run(["docker", "stop", name], env=env)
             anonymous.request("get", "/api/v1/rooms", 503)
             assert contract.covered_operations == IMPLEMENTED, "실제 operation 검증 누락"
+            assert contract.successful_operations == IMPLEMENTED, "성공 응답을 검증하지 않은 operation 존재"
             count = sum(client.response_count for client in (anonymous, member, admin))
             print(f"PASS: 실제 API {len(IMPLEMENTED)} operation / HTTP 응답 계약 {count}건", flush=True)
-            print("PASS: 예약 최종 DB ACTIVE1·회원 소유1·중복/실패 추가 저장 없음·가용26→24", flush=True)
-            print("NOT_IMPLEMENTED: " + ", ".join(method.upper() + " " + path for method, path in sorted(PLANNED)), flush=True)
+            print("PASS: 예약 최종 DB ACTIVE1·CANCELLED1·회원 소유2·중복/실패 추가 저장 없음·가용26→24→23→24→26→24", flush=True)
+            print("PASS: 모든20개 operation의 성공 응답 계약 검증·미구현 operation0", flush=True)
         finally:
             try:
                 try:

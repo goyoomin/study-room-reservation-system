@@ -2,8 +2,12 @@ package com.studyroom.admin.reservations;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import com.jayway.jsonpath.JsonPath;
+import com.studyroom.support.OutageEvidence;
+import com.zaxxer.hikari.HikariDataSource;
 import java.net.*;
 import java.net.http.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -38,6 +42,7 @@ class AdminReservationApiTest {
     static String hash;
     @LocalServerPort int port;
     @Autowired JdbcTemplate jdbc;
+    @Autowired javax.sql.DataSource dataSource;
     @Autowired PasswordEncoder encoder;
     HttpClient admin;
     final List<HttpClient> clients=new ArrayList<>();
@@ -118,7 +123,17 @@ class AdminReservationApiTest {
         finally {jdbc.execute("ALTER TABLE reservations_unavailable RENAME TO reservations");}
     }
     @Test @Order(Integer.MAX_VALUE) void realDatabaseOutageIs503WithoutLeakingQueryOrNames() throws Exception {
-        DB.stop(); problem(get(admin,""),503,"SERVICE_TEMPORARILY_UNAVAILABLE");
+        Path report = Path.of("build/test-results/outage-http.jsonl");
+        Files.deleteIfExists(report);
+        DB.stop();
+        assertThat(DB.isRunning()).isFalse();
+        var stopped = get(admin, "");
+        OutageEvidence.record(report, "stopped", stopped.statusCode(), stopped.body());
+        dataSource.unwrap(HikariDataSource.class).getHikariPoolMXBean().softEvictConnections();
+        var evicted = get(admin, "");
+        OutageEvidence.record(report, "evicted", evicted.statusCode(), evicted.body());
+        problem(stopped,503,"SERVICE_TEMPORARILY_UNAVAILABLE");
+        problem(evicted,503,"SERVICE_TEMPORARILY_UNAVAILABLE");
     }
     void reservation(long id,long room,String start,String end,String status,int created) {
         long member=jdbc.queryForObject("INSERT INTO members(email,password_hash,name,role) VALUES (?,?,'가상예약자','USER') RETURNING id",Long.class,"fake"+id+"@example.test",hash);

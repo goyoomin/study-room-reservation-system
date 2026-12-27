@@ -1,0 +1,18 @@
+.room-admin-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.room-admin-heading h2 { margin: 0; }
+.room-admin-list { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.room-admin-card { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding: 1.25rem; border: 1px solid #d7e0da; border-radius: .75rem; background: white; }
+.room-admin-info { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.room-admin-info p { margin: .35rem 0; }
+.room-admin-status { font-weight: 700; color: #41624e; }
+.room-admin-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-start; }
+.room-admin-form { max-width: 42rem; padding: 1.5rem; background: white; border: 1px solid #d7e0da; border-radius: .75rem; }
+.room-admin-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.room-admin-field { display: grid; gap: .4rem; margin-bottom: 1rem; }
+.room-admin-field label { font-weight: 700; }
+.room-admin-field label span { font-weight: 400; }
+.room-admin-field input, .room-admin-field textarea, .room-admin-field select { width: 100%; min-width: 0; padding: .65rem; border: 1px solid #a9bbb0; border-radius: .4rem; font: inherit; }
+.room-admin-field input:focus-visible, .room-admin-field textarea:focus-visible, .room-admin-field select:focus-visible { outline: 3px solid #205b40; outline-offset: 2px; }
+.room-admin-error { color: #a12626; overflow-wrap: anywhere; }
+.room-admin-confirm { margin-top: 1.5rem; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .room-admin-form { padding: 1rem; } .room-admin-card { flex-direction: column; } }

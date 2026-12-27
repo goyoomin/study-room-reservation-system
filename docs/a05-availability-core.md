@@ -1,7 +1,8 @@
 # A05 가용성 서버 기반 — 시간 계산과 활성 점유 조회
 
 송원진 담당 A05의 계산 코어(A05-1)와 활성 예약·제한 DB 조회(A05-2)를 구현한다.
-A04 PR #8과 공통 룸 잠금 PR #15가 병합된 dev `243af0b`를 반영했다. A03 PR #10은 별도 검토 중이다.
+A03 PR #10까지 병합된 dev `8b150161baba71f557f98ef6266716d62c2a6508`을 반영했다(2026-12-16 UTC).
+회원·인증 및 기존 룸·공통 잠금 코드는 dev의 병합 결과를 그대로 상속한다. 가용성 계산·조회 제품 코드는 변경하지 않았다.
 이 PR은 계산·조회 기반 범위이며, 공개 API·화면 연결은 별도 초안 PR #19에서 검증한다. A05 전체 완료로 표시하지 않는다.
 
 ## 입력과 출력
@@ -42,7 +43,7 @@ var result = new AvailabilityCalculator().calculate(
 // 서울08시에 계산, 서울10~11시 점유 제외: 26개 중24개 슬롯.
 ```
 
-위 값은 예시다. A04 병합 후 실제 adapter는 공통 BookingPolicy와 Clock을 주입하고 다음처럼 변환한다.
+위 값은 예시다. 후속 공개 API adapter는 공통 BookingPolicy와 Clock을 주입하고 다음처럼 변환한다.
 
 ```java
 var schedule = new AvailabilityCalculator.Schedule(

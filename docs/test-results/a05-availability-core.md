@@ -120,3 +120,34 @@ A04 PR8은 수정 전, A03 PR10과 PR12는 승인 전임을 확인했다. 실제
 추가하지 않았다. PostgreSQL 조회는 여전히 READ COMMITTED 안내용이며 쓰기 잠금이나 단일 시점 스냅샷을 보장하지 않는다.
 기존 개발 DB·서버는 변경하지 않았다. 원격 CI는 push 후 동일 head에서 별도로 확인하고 PR 답신에 기록한다.
 고유민 재승인·병합은 아직 수행되지 않았다.
+
+## PR12 A03 병합 이후 재검토 반영 — 2026-12-16 UTC
+
+고유민의 [재검토](https://github.com/goyoomin/study-room-reservation-system/pull/12#pullrequestreview-6375020074)는
+최신 dev 반영, 새 head의 integration-test 확인, A03 병합 상태 안내 갱신을 요청했다.
+실제 dev8b150161baba71f557f98ef6266716d62c2a6508을 조회하고 개인 브랜치에 충돌 없이 병합했다.
+병합 커밋은737a8e9f19e2cac6dab8156d5cece8debce82f3c이며 이 제품 소스에서 아래 검사를 수행했다.
+가용성 계산·조회 제품 코드와 기존 단언은 이전 ceaf858과 diff0이다.
+인증·룸 경로·세션·공통 의존성/잠금 파일·Flyway는 dev의 결과를 그대로 상속한다.
+
+검사 환경: Linux ARM64, Java21.0.13.1+2, Gradle9.9.3, PostgreSQL17.12,
+Node24.22.2/npm11.19.1, Playwright1.65.2/Chromium159. 실행 시각은16:02~16:06 UTC이다.
+Docker host/socket/브라우저 라이브러리 경로는 로컬 환경변수로 공급하며 소스에 개인 경로를 추가하지 않았다.
+
+| 명령/범위 | 실제 결과 |
+| --- | --- |
+| clean test bootJar --no-daemon --console plain --max-workers=2 | CPU2 환경에서 실제PG 포함123건, 실패·오류·skip0, BUILD SUCCESSFUL48s, exit0 |
+| npm ci/test/typecheck/lint/build | Node4+Vitest18, 타입·린트·프로덕션 빌드 exit0 |
+| verify_auth_e2e.py 원본 main 실행·실패 stderr 진단 추가 | 실제PG/JAR/Jupyter Vite/Chromium5건,19.4s, exit0 |
+| npm run test:browser -- --workers=1 | 모의API 룸 목록/상세320·375·1280px6건,2.3s, exit0 |
+| python3 backend/scripts/verify_compose.py | 임시DB 준비·오류 로그 입력 미노출·암호 불일치 unhealthy3건, exit0 |
+| 문서/API 검사·PR 규칙 단위검사 | OpenAPI20동작/23schema/16계약사례 및7단위검사 통과 |
+
+최초 표준 E2E 실행은 Docker run이 exit1로 중단됐다. 브라우저가 실행되지 않았고 뒤 검사를 성공으로 세지 않았다.
+원본 실행기의 run에 실패 stderr만 수집하는 로컬 진단을 추가해 같은 main을 다시 실행했으며 제품/테스트 파일은 바꾸지 않았다.
+진단 실행과 원격 CI의 표준 실행 결과를 구분한다. 최초 Docker 오류의 근본 원인은 확정하지 않았다.
+
+5개 실제 브라우저 검사는 상속한 인증·룸 이동·권한 변경/세션 철회 범위다.
+가용성 공개 API·슬롯 화면이나 예약 생성 E2E 성공으로 해석하지 않는다. 해당 연결은 별도 초안PR19 범위다.
+A03 PR10은 병합됐고 A05 전체/후속 기능의 승인·병합이 완료된 것은 아니다.
+원격 CI5개는 최종 push head에서 별도로 확인하고 PR 답신에 실행 링크와 함께 기록한다.

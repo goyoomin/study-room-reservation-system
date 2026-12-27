@@ -21,7 +21,7 @@ class ContractLifecycleTests(unittest.TestCase):
             (fixture / "docs").mkdir()
             (fixture / "backend/build/libs").mkdir(parents=True)
             (fixture / "backend/build/libs/studyroom-backend-0.1.0.jar").write_bytes(b"fixture")
-            for name in ("api_contract.py", "verify_api_contract.py"):
+            for name in ("api_contract.py", "verify_api_contract.py", "management_contract.py"):
                 shutil.copyfile(ROOT / "backend/scripts" / name, scripts / name)
             shutil.copyfile(ROOT / "docs/api.yaml", fixture / "docs/api.yaml")
             shutil.copyfile(ROOT / "compose.yaml", fixture / "compose.yaml")

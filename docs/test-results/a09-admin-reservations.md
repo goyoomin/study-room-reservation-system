@@ -1,6 +1,6 @@
 # A09 운영자 예약 현황 검증 기록
 
-작성·실행 송원진, 2026-12-15 UTC. 기준 dev243af0b, branch wonjin/feature-a09-admin-reservations.
+작성·실행 송원진. 아래 초기 기록은 당시 상태이며 최신 통합 결과는 마지막 절을 따른다. 최초 2026-12-15 UTC, 기준 dev243af0b, branch wonjin/feature-a09-admin-reservations.
 선행 PR21 head49eb065의 원본 작성자/커밋을 보존해 개인 merge한 통합 기준a8aab80이다. 선행 승인/병합 완료 주장은 하지 않는다.
 API 제품431f6de, 첫 화면 제품b50c74f. 후속 보완·최종 제품 SHA와 원격CI 상태는 제출 시 기록한다.
 
@@ -76,3 +76,31 @@ width100%·margin-inline:auto·기본좌우padding1.5rem으로 수정했다. 기
 좌우여백은각408/24/16px로일치했다. 캡처로데스크톱로그인화면도확인했다.
 frontend lint·build(타입검사포함)성공. CSS정렬수정에별도영구단위테스트는추가하지않고실제화면검증으로확인했다.
 인증로직·DB·의존성은변경하지않았다. 최종커밋SHA/동일headCI는PR23과로컬제출기록에고정한다.
+
+## 최신 예약 생성 선행 통합 회귀 — 2026-12-18 UTC
+
+기존 admin 미리보기는 원래 worktree/headEBee에서 계속 실행하고 별도 동기화 공간에서 검증했다. task cwd가 비Git이어서 관리형worktree 생성이 실패한 직전 동일환경의 근거를 참고해 기존cache선호의 수동worktree를 사용했다.
+기준선: 이전 head `ebeefb515610ef16136cbe06ca1df1e1c4e1e9a9`의 실제PG `AdminReservationApiTest`37건(실패/오류/skip0·23.65초/exit0), 새npm ci·Node4+Vitest73 성공.
+
+선행 `afcad9b466c20c1ce7aa01a836ed80dfcc2b1bf5`를 원본 이력으로 통합한 제품 SHA: `836216185f509e56bc955defc0b472bd2ef9cf98`. 최신 devc218ec97/PR17b3c8195/PR1900acc19를 포함한다.
+협업 문서1개 충돌은 A09 고유 기록과 선행 이력을 모두 보존했다. 서버/프론트 실행 코드·개인정보 캐시 제거/옛인증응답보호·검색/예약·모바일/E2E13개 실행기는 이전A09와 바이트 단위로 같다.
+비문서 변경은 기존 운영 예약 경로401 단언1개와 frontend lock이다. 직접의존성·서버lock·Flyway는 불변이다.
+간접 tinyexec1.4.0→1.5.1, tldts/tldts-core7.6.4→7.6.6은 PR19/21에서 확인한 원래 잠금파일과 맞췄다. 전체파일·package버전맵·npm 오프라인 잠금파일 검증 후 새npm ci를 실행했다.
+
+| 검증 | 명령/범위 | 실제 결과 |
+|---|---|---|
+| 서버 전체/JAR | `./backend/gradlew -p backend clean test bootJar --max-workers=2 --no-daemon --console plain` | PASS264건·실패/오류/skip0·84.12초·exit0 |
+| 프론트 독립 설치·테스트 | `npm ci --no-fund`, `npm test` | PASS Node4+Vitest73·각exit0 |
+| 타입·린트·빌드 | `npm run typecheck`, `npm run lint`, `npm run build` | 각각PASS·exit0 |
+| 실제 인증/룸/가용성/예약/운영조회 | `python3 backend/scripts/verify_auth_e2e.py` | PASS13·39.8초·실제PG/JAR/Jupyter경로Vite/Chromium·최종ACTIVE2/회원2/중복저장0 |
+| 모의 반응형 | `npm run test:browser -- --workers=1` | PASS6·2.5초·실제검사후순차실행 |
+| Compose | `python3 backend/scripts/verify_compose.py` | PASS3·정상/행값차단/잘못된암호구분 |
+| 문서/명세·PR규칙 | `python3 scripts/validate_docs.py`, `python3 -m unittest discover -s scripts/tests -v` | PASS20동작/23스키마/16계약·규칙7 |
+| 원래 미리보기·원본 보존 | metadata 바이트대조·원래source/head/clean·rootstatus·UI/health | 원래EBee clean/metadata동일·양쪽200/원본미추적8개유지 |
+
+환경: LinuxARM64/Java21.0.13.1+2/Gradle9.9.3/Node24.22.2/npm11.19.1/고정PG17.12/Playwright1.65.2.
+로컬은 CPU2/Gradle worker2와 `JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=2 -Dspring.test.context.cache.maxSize=1`을 명시했다. 이전 PR21의 로컬 자원 문제 조사에 따라 사용하지 않는 Spring test context 누적을 줄인 조건이며 제품 코드/검사/동시성 호출을 바꾸지 않았다.
+이 A09 작업의 기준선과 통합후 로컬명령은 모두 성공했고 실패/skip을성공으로계수하지않았다. 원격CI는 캐시한도 없는 일반설정의 전체명령을 같은 최종head에서 별도 확인해 PR23 Checks/이슈22에 기록한다.
+기존 개인Docker소켓과브라우저 라이브러리/폰트캐시를 사용했으며 호스트서비스 설치/재시작·기존서버재기동·계정/개발운영DB변경은 없다. Gradle10예정제거·JVM CDS·색상환경 경고는 그대로 구분한다.
+확인 UTC: 2026-12-18T06:46:17.068063+00:00. 명령별시작/종료/실제SHA/환경/exit code를 근거에 보관했다. 새독립리뷰를파견했다고기록하지않으며 이전개인정보캐시 회귀를 포함한전체suite를실행했다. SQL/인덱스는불변이므로이전EXPLAIN측정을새측정으로기록하지않는다.
+PR10/12 승인·병합은확인됐지만 PR17/19/21 승인·실제병합은별도여서 PR23DRAFT를유지한다. A06/A08/A10의실제제품연동·전체A11/A12·운영부하/학교SSO/Windows/운영HTTPS는별도다. 자기승인·PR병합·배포는수행하지않았다.

@@ -12,10 +12,12 @@ test('가입·시간 선택·예약 확정과 중복 거절 후 가용 시간 �
   await page.getByRole('link', { name: /예약 검증 전용룸/ }).click()
   await page.getByLabel('이용 날짜').fill(date)
   await page.getByRole('button', { name: '14:00 ~ 14:30 이용 가능' }).click()
-  await page.getByLabel('종료 시간').selectOption(`${date}T06:00:00Z`)
+  await page.getByLabel('종료 시간', { exact: true }).selectOption(`${date}T06:00:00Z`)
   await page.getByLabel('신청 인원').fill('3')
+  await page.getByRole('button', { name: '예약 확인', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '예약 내용 확인', exact: true })).toBeFocused()
   const saved = page.waitForResponse(value => value.url().endsWith('/api/v1/reservations') && value.request().method() === 'POST')
-  await page.getByRole('button', { name: '예약 신청', exact: true }).click()
+  await page.getByRole('button', { name: '예약 확정하기', exact: true }).click()
   const response = await saved
   expect(response.status()).toBe(201)
   const reservation = await response.json()
@@ -24,7 +26,7 @@ test('가입·시간 선택·예약 확정과 중복 거절 후 가용 시간 �
   expect(reservation.endAt).toBe(`${date}T06:00:00Z`)
   expect(reservation.attendeeCount).toBe(3)
   expect(reservation.id).toMatch(/^[1-9][0-9]*$/)
-  await expect(page.getByRole('heading', { name: '예약이 완료되었습니다' })).toBeFocused()
+  await expect(page.getByRole('heading', { name: '예약이 확정되었습니다' })).toBeFocused()
   await expect(page.getByText(reservation.id, { exact: true })).toBeVisible()
   const api = new URL('api/v1/', process.env.E2E_BASE_URL!).href
   const csrf = await (await page.request.get(api + 'auth/csrf')).json()

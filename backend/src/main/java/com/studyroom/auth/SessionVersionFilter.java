@@ -9,6 +9,7 @@ import java.util.List;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.ObjectMapper;
 
@@ -27,7 +28,7 @@ public class SessionVersionFilter extends OncePerRequestFilter {
             try {
                 current = members.findById(session.memberId())
                         .filter(m -> m.getSecurityVersion() == session.securityVersion() && m.getRole() == session.role()).isPresent();
-            } catch (DataAccessException e) {
+            } catch (DataAccessException | CannotCreateTransactionException e) {
                 ProblemWriter.write(mapper, req, res, HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_TEMPORARILY_UNAVAILABLE", "잠시 후 다시 시도해 주세요.", List.of(), 0);
                 return;
             }
