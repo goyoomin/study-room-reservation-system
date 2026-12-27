@@ -129,7 +129,8 @@ def main():
            if not key.startswith(("SPRING_", "SERVER_", "DB_", "POSTGRES_", "STUDYROOM_", "E2E_", "DEV_"))
            and key not in ("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS", "JAVA_OPTS",
                            "SESSION_COOKIE_SECURE")}
-    db_password, password, admin_password = [secrets.token_urlsafe(24) for _ in range(3)]
+    db_password = secrets.token_urlsafe(24)
+    password, admin_password = ["Aa1!" + secrets.token_urlsafe(24) for _ in range(2)]
     env.update(POSTGRES_USER="contract_check", POSTGRES_DB="contract_check", POSTGRES_PASSWORD=db_password)
     db = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]["db"]
     log_dir = ROOT / "backend/build/tmp/api-contract"

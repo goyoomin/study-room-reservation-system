@@ -91,7 +91,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
                 aria-label={labels[name] + (visiblePasswords[name] ? ' 숨기기' : ' 표시')} aria-pressed={Boolean(visiblePasswords[name])}
                 onClick={() => setVisiblePasswords(value => ({ ...value, [name]: !value[name] }))}><StudyIcon name="eye" /></button>}
             </div>
-            {name === 'password' && signup && <p className="auth-hint" id="auth-password-hint">12자 이상, UTF-8 72바이트 이하. 한글은 보통 1자에 3바이트입니다.</p>}
+            {name === 'password' && signup && <p className="auth-hint" id="auth-password-hint">8자 이상, 영문 대문자·소문자·숫자·특수문자 중 3종류 이상. UTF-8 72바이트 이하이며 한글은 보통 1자에 3바이트입니다.</p>}
             {errors[name] && <p className="auth-error" id={'auth-' + name + '-error'}>{errors[name]?.message}</p>}
           </div>)}
           {mutation.isError && <p className="auth-error auth-error-banner" role="alert">{errorMessage(mutation.error)}</p>}

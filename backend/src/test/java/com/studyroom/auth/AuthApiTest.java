@@ -32,6 +32,7 @@ class AuthApiTest {
     @AfterAll static void stop() { DB.stop(); }
     @LocalServerPort int port;
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
     final JsonMapper json = JsonMapper.builder().build();
     final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
     final HttpClient client = HttpClient.newBuilder().cookieHandler(cookies).build();
@@ -121,11 +122,46 @@ class AuthApiTest {
     @Test void signupPreservesPasswordWhitespaceAndAcceptsByteBoundary() throws Exception {
         token();
         var request = new java.util.HashMap<>(signup(email));
-        String raw = " " + "가".repeat(23) + "xx"; // 정확히72바이트, 경계공백도 비밀번호 일부
+        String raw = " " + "가".repeat(22) + "Aa1!!"; // 정확히72바이트·3종류 이상, 경계공백도 비밀번호 일부
+        request.put("password", raw + "a"); request.put("passwordConfirmation", raw + "a");
+        var over = call("POST", "signup", request, true);
+        assertCode(over, 400, "VALIDATION_ERROR");
+        assertThat(over.body()).doesNotContain(raw + "a");
         request.put("password", raw); request.put("passwordConfirmation", raw);
         assertThat(call("POST", "signup", request, true).statusCode()).isEqualTo(201);
         assertCode(call("POST", "login", Map.of("email", email, "password", raw.strip()), true), 401, "INVALID_CREDENTIALS");
         assertThat(call("POST", "login", Map.of("email", email, "password", raw), true).statusCode()).isEqualTo(200);
+    }
+
+    @Test void signupAcceptsEightCharactersAndRejectsLongWeakPasswords() throws Exception {
+        token();
+        for (String weak : new String[]{"abcdefghijkl", "Abcdefghijkl", "abcdef123456"}) {
+            var bad = call("POST", "signup", Map.of("name", "가상회원", "email", email,
+                    "password", weak, "passwordConfirmation", weak), true);
+            assertCode(bad, 400, "VALIDATION_ERROR");
+            assertThat(bad.body()).doesNotContain(weak);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from members where email=?", Long.class, email)).isZero();
+        String shortValid = "Abcdef12";
+        var good = call("POST", "signup", Map.of("name", "가상회원", "email", email,
+                "password", shortValid, "passwordConfirmation", shortValid), true);
+        assertThat(good.statusCode()).isEqualTo(201);
+        assertThat(good.body()).doesNotContain(shortValid, "password");
+        assertThat(jdbc.queryForObject("select password_hash from members where email=?", String.class, email))
+                .startsWith("$2").isNotEqualTo(shortValid);
+        assertThat(call("POST", "login", Map.of("email", email, "password", shortValid), true).statusCode()).isEqualTo(200);
+        assertThat(value(call("GET", "me", null, false), "$.email")).isEqualTo(email);
+    }
+
+    @Test void existingLowComplexityHashCanStillLogIn() throws Exception {
+        String legacy = "legacy-lowercase-password";
+        jdbc.update("insert into members(email,password_hash,name,role) values (?,?,?,?)",
+                email, encoder.encode(legacy), "기존가상회원", "USER");
+        token();
+        var response = call("POST", "login", Map.of("email", email, "password", legacy), true);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).doesNotContain(legacy, "password_hash");
+        assertThat(value(call("GET", "me", null, false), "$.email")).isEqualTo(email);
     }
 
     @Test void failuresAreUniformAndSixthAttemptIsRateLimited() throws Exception {

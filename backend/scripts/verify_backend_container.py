@@ -67,6 +67,7 @@ def main():
     logs.mkdir(parents=True, exist_ok=True)
     log_path = logs / (nonce + ".log")
     passwords = [secrets.token_urlsafe(32) for _ in range(4)]
+    passwords[2:] = ["Aa1!" + value for value in passwords[2:]]
     password, wrong_password, user_password, admin_password = passwords
     with tempfile.TemporaryDirectory(prefix="container-", dir=logs) as temporary:
         temporary = Path(temporary)

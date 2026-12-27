@@ -56,7 +56,8 @@ def main():
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("SPRING_", "SERVER_", "DB_", "POSTGRES_", "PG", "STUDYROOM_", "E2E_", "DEV_"))
            and key not in ("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS", "JAVA_OPTS", "SESSION_COOKIE_SECURE")}
-    db_password, password, operator_password = [secrets.token_urlsafe(24) for _ in range(3)]
+    db_password = secrets.token_urlsafe(24)
+    password, operator_password = ["Aa1!" + secrets.token_urlsafe(24) for _ in range(2)]
     env.update(POSTGRES_USER="recovery_check", POSTGRES_DB="recovery_check", POSTGRES_PASSWORD=db_password,
                DB_NAME="recovery_check", DB_USER="recovery_check", DB_PASSWORD=db_password,
                DB_HOST="127.0.0.1", SERVER_ADDRESS="127.0.0.1", SESSION_COOKIE_SECURE="false",

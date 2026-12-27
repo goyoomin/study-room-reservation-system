@@ -561,3 +561,9 @@ A07 송원진/A08 고유민의 기능 소유·기여와 기존 테스트를 유�
 송원진이 이슈28에 착수 전 영향을 기록한 뒤 PR29 `85c39b8`에 PR25 `275e4b2`를 원본 merge한다. 최신 dev `bdbc49e`·예약/운영·API20·세션 DB 오류·안전 진단·D15 명세를 유지한다. 공통 backend workflow는 최신 단계/최소 권한/필수job을 보존하고 맨 뒤의 기존 실제 복원 단계도 유지한다. 고유민의 프론트/Actions 취합 역할과 A08/A10 원본 기여는 바꾸지 않는다.
 
 충돌은 이 문서와 테스트 계획의 추가 이력 두 곳이며 실제 충돌 양쪽 행/개수와 원진의 복원 고유 기록을 보존한다. 원래 공통 본문의 구정책/10개API 여섯 행은 이미 D15/20개API로 대체된 상태를 따른다. 서버/FE/API/스키마/의존성/lock은 최신 원본, 백업검사4개는 기존 원본을 유지한다. 로컬 순수Python/문서 검증과 격리CI의 실제 PostgreSQL/복원/브라우저 결과를 구분하며, 기존 미리보기 source/JAR·계정·프로세스/컨테이너·타PR/dev/main을 보존한다. PR은 Draft/사람 재검토 대기로 유지하고 PR34 P2의 해결·Ready·승인·실제 병합·배포로 기록하지 않는다.
+
+## 2026-12-27 A03 비밀번호 후속 정책
+
+송원진이 [이슈36](https://github.com/goyoomin/study-room-reservation-system/issues/36)에 공동 영향을 기록하고 사용자 합의8자·3종류 정책을 A03 서버/가입폼/API/테스트에 반영한다. 새 개인 브랜치는 최신devbdbc에서 생성하고 원본 PR29ad2를 fast-forward로 계승해 최신기능/검증기여를 보존한다. 공통 API 원진·프론트/Actions 취합 유민 역할을 유지하며 UI구조/라우터/의존성/lock/Flyway·다른 담당 기능은 변경하지 않는다.
+
+검증은 신규 가입/최초ADMIN에 적용하고 기존 로그인·운영자 권한변경 인증은 보존한다. 현재사용자 계정/hash/role/securityversion/세션·실행중preview소스/JAR/프로세스/DB는 변경하지 않는다. API/container/recovery의 임시앱암호만 랜덤entropy를유지하며종류를보장하고 DB자격/정리경로는유지한다. 로컬PG/fullJava/browser/image는 최근자원장애로NOT RUN이며 최종 같은SHA CI의 실제실행과구분한다. 개인→dev Draft·상대사람검토대기이며 기존PR34P2/실제병합수용차단·Ready/승인/배포는별도다.
