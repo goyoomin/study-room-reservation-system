@@ -63,8 +63,8 @@ export function createAuthApi(base = import.meta.env.BASE_URL) {
     await token().catch(() => undefined)
   }
   return {
-    async me() {
-      try { return await readMember(await request('me')) }
+    async me(signal?: AbortSignal) {
+      try { return await readMember(await request('me', { signal })) }
       catch (error) { if (error instanceof AuthApiError && error.status === 401) return null; throw error }
     },
     async signup(input: SignupInput) { return readMember(await post('signup', input)) },
