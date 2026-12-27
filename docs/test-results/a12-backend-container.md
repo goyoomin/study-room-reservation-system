@@ -219,3 +219,16 @@ A06/A08/A10·프론트 이미지/Nginx/HTTPS·운영DB 최소권한·전체A11·
 이번 로컬 PG/전체 backend/실제 서버 브라우저/이미지 검사는 최근 native-thread·Docker 장애 이력으로 NOT RUN이다. 최종 같은 HEAD CI5에서 실제 전체 서버/JAR·Compose/context/container8·Python41/API20/HTTP151/정상coverage20·최종DB/자기UUID정리·actual27/mock22/Node4/Vitest145의 주요 단계와 원시 로그를 확인하고 PR25 Checks/이슈24에 기록한다. 과거15개·컨테이너/브라우저 성공이나2026-12-18의 두 번 통신 실패 주입을 이번 실행으로 소급하지 않는다. 이번 CI 정상 정리와 단위 검사의 통신 오류 대체를 구분한다.
 
 기존 preview 소스/JAR·계정·프로세스/컨테이너·다른 PR·사용자 파일을 보존하고 PR25 Draft/사람 검토 대기를 유지한다. PR34의 같은 ADMIN 재확인 시 운영 제한 초안/필터 소실 P2는 미해결 차단 조건이며 수정·전파·회귀/상대 승인과 실제 dev 병합·전체A11/A12 운영 수용/Nginx·HTTPS·별도PR29 복원 취합은 남아 있다. 자기 승인·Ready·실제 병합·배포·호스트 서비스 변경은 하지 않는다.
+
+
+## 2026-12-27 DB 중단 응답 누락 경로·진단 보강
+
+기준393b8ef의 이전 backend51992350976은351중1개 AdminReservationApiTest line137에서 실패했고 최신51992353287은 성공했다. 이전 실패의 실제 HTTPstatus/code·SQLState는 short 예외 로그/아티팩트 부재로 확인할 수 없으며 이 한계는 유지한다.
+
+세션 필터의 repository 호출에서 DataAccessException과 별개인 CannotCreateTransactionException이503 응답 경계 밖으로 나가는 경로를 확인했다. 새 필터6개 중2개 FAIL/0ERROR를 실제 재현한 뒤 이 예외만503 처리에 추가했다. 세션을 무효화하거나 업무 API를 계속 실행하지 않고 회복 후 같은 세션은 정상 동작한다. 권한 변경401·익명 흐름·비DB 프로그램 예외 전파는 유지한다. 최초 testfixture의 getContentAsString 예외 선언 누락 컴파일 실패는 별도로 보존했으며 이를 동작 RED로 계산하지 않았다.
+
+진단 기록7개는 최소 인터페이스에서7FAIL→구현 후PASS, Python CLI6개는 정상 보고/실패값 보존2FAIL→전체47개PASS로 검증했다. 로컬 CPU2/worker1/SerialGC의 필터6+진단7+기존제한4=순수Java17개 PASS/실패·오류·skip0, Python47개 PASS다. 진단 파일은 phase/stopped·evicted, 숫자status, 허용된공개code만 저장하고 CI는 제한 크기/정확한 키·타입·코드/두phase 완전성을 검증한 뒤 출력한다. 실제500/401을503으로 바꾸어 보고하지 않는다. 원래 Gradle 테스트가 실패하면 always() 진단 뒤에도 job은 실패로 남는다.
+
+실제 PG 검사는 중단 직후와 풀 연결 폐기 후 각각503/안전한Problem을 요구하며 기존 본문 미노출·보안 단언을 유지한다. 이번 로컬PG/전체 backend/실제 서버 브라우저/이미지 검사는 기존 native-thread/Docker 장애 이력으로 NOT RUN이다. 최종 같은HEAD CI에서 전체 backend/JAR·두phase 실제503 진단·Python47·API20/HTTP151·container8·actual27/mock22/Node4/Vitest145의 실행과 최신check ID를 확인하고 결과를 PR25 Checks와 이슈24에 기록한다. 기존 성공을 이번 성공으로 소급하지 않는다.
+
+원래 이전 실패의 정확한 응답값/발생 원인을 사후 복원한 것은 아니다. 이번에 독립 재현한 예외 누락과 실제 PG 중단 두 상태의 검증을 구분한다. 기존 PR34 P2/정책확장값 문서Minor·사람 승인/실제 dev 병합·운영수용은 별도이며 preview/JAR·계정·타 PR·사용자 파일을 보존한다.

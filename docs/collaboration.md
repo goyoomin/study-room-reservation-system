@@ -531,3 +531,12 @@ A07 송원진/A08 고유민의 기능 소유·기여와 기존 테스트를 유�
 공통 backend-test는 고정 Python 도구 설치 뒤 전체41개(계약26+정리15)를 한 번 실행한다. job명5개·최소 권한·전체 서버/JAR·Compose·실제 컨텍스트·컨테이너8·API20/HTTP151·실제Playwright27/모의22·프론트145를 보존한다. 의존성/정책/스키마/Flyway/Dockerfile/Compose 설정은 별도로 바꾸지 않는다. 고유민의 공통 Actions/UI 취합과 기능 담당을 유지한다.
 
 기존 미리보기source/JAR·계정·프로세스/컨테이너와 타 PR·루트 사용자 파일을 보존한다. 기존 개인ref에 일반push/Draft/사람 검토 대기를 유지하고 Ready·자기 승인·실제 병합·배포·호스트 설정 변경은 수행하지 않는다. PR34 P2 운영 제한 입력/필터 소실은 미해결 실제 병합/서비스 수용 차단 조건이다. 현재 로컬 heavy 검사 미실행과 최종 원격 실제 실행은 [A12 검증 기록](test-results/a12-backend-container.md)의 최신 절/이슈24로 구분한다. 별도 PR29 백업/복원·프론트 이미지/Nginx/HTTPS·전체A11/A12 운영 수용은 후속이다.
+
+
+### DB 중단 세션 확인과 안전한 CI 진단 (2026-12-27)
+
+송원진이 이슈24에393b8ef의 이전 실패/최신 성공과 조사 범위를 기록했다. MemberRepository.findById의 트랜잭션 시작 실패가 SessionVersionFilter의 DataAccessException 처리 밖으로 나가는 경로를 실제 필터 단위 회귀로 먼저 확인하고 CannotCreateTransactionException만503 처리에 추가했다. 인증/권한 실패401, 비로그인 통과, 비DB 프로그램 예외·세션 보존과 체인 차단을 유지한다. API/schema/Flyway/의존성/프론트/Docker 설정은 바꾸지 않는다.
+
+기존 A09 실제 PG 중단 검사는 중단 직후와 풀 연결 폐기 뒤의 두 요청을 검사하며 기존503/개인정보 미노출 단언을 유지한다. test 전용 OutageEvidence와 CI report_db_outage.py는 허용된phase/정수status/공개오류code만 기록·출력한다. 본문/계정/토큰/SQL은 저장하지 않고 진단 파일 누락/불완전/형식 오류는 실패다. backend-test의 Gradle 뒤 always() 진단 단계는 원래 테스트 실패를 성공으로 바꾸지 않으며 기존 필수 job/검사·최소권한·실패 상태를 유지한다. Python 회귀는 기존41+진단6=47개다.
+
+과거51992350976의 실제 status/code와 원인은 축약 로그로 소급 확정하지 않는다. 이번에 재현·수정한 누락 경로와 최종 같은 HEAD의 실제 PG 검증/진단을 구분한다. 기존 미리보기/JAR·계정·타 PR·사용자 파일은 보존하고 PR25 개인ref 일반push/Draft/사람재검토대기를 유지한다. PR34 P2/문서Minor·실제병합·운영수용은 별도다. [실제 명령과 결과](test-results/a12-backend-container.md)의 최신 절과 이슈24를 따른다.

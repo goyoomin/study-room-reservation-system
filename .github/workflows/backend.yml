@@ -34,6 +34,9 @@ jobs:
       - name: 실제 PostgreSQL 테스트와 실행 JAR 빌드
         working-directory: backend
         run: ./gradlew clean test bootJar --no-daemon --console plain
+      - name: DB 중단 HTTP 상태·오류 코드 진단
+        if: ${{ always() }}
+        run: python3 backend/scripts/report_db_outage.py
       - name: 격리된 Compose DB의 자격증명 검사
         run: python3 backend/scripts/verify_compose.py
       - name: 실제 Docker CLI 빌드 컨텍스트의 개인 파일 제외 검사

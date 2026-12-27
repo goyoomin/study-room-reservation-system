@@ -119,6 +119,7 @@ python3 backend/scripts/verify_build_context.py
 python3 backend/scripts/verify_backend_container.py
 python3 -m unittest discover -s backend/scripts/tests -v
 python3 backend/scripts/verify_api_contract.py
+python3 backend/scripts/report_db_outage.py
 ~~~
 
 컨텍스트 검사는 고정 가상 파일만 있는 임시 디렉터리에서 실제 Docker CLI가 보내는 tar를 루프백 수신기로 검사한다.
@@ -143,3 +144,8 @@ CI에는 운영 Secrets나 레지스트리 업로드를 추가하지 않는다.
 운영 전에는 프론트 이미지/Nginx 동일 출처, HTTPS/Secure 쿠키, 신뢰 프록시, DB 계정 최소 권한,
 백업·복원과 전체 A11 수용 검증을 공동으로 완료한다. 이번 작업에서 운영 배포는 수행하지 않는다.
 실제 결과와 중간 실패는 [검증 기록](test-results/a12-backend-container.md)을 따른다.
+
+
+### DB 중단 HTTP 진단
+
+2026-12-27부터 backend-test는 Gradle 전체 검사 뒤 always() 단계에서 report_db_outage.py를 실행한다. 실제 A09 DB 중단 검사가 만든 build/test-results/outage-http.jsonl의 중단 직후/풀 연결 폐기 후 두phase를 확인하고 정수HTTPstatus와 허용된공개오류code만 출력한다. 본문·계정·세션·SQL은 출력/업로드하지 않는다. 없는 파일/불완전/잘못된 형식은 NOT RUN 또는 실패이며, 올바른 진단 기록의 보고 성공은 원래 HTTP 테스트 성공과 별개다. 원래 Gradle 실패는 계속 backend job 실패로 남는다. 기존41개와 보고CLI6개를 합한 Python47개는 한 번 실행한다.
