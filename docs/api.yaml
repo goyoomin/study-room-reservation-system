@@ -77,7 +77,8 @@ x-booking-policy:
   minReservationMinutes: 30
   maxReservationMinutes: 180
   bookingWindowDays: 14
-  maxClosureMinutes: 43200
+  # D15: 운영 제한은 분 단위이며 최대 기간 없음. 명시적 null이며 0/누락과 구분한다.
+  maxClosureMinutes: null
 paths:
   /api/v1/auth/csrf:
     get:
