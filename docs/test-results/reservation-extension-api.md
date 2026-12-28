@@ -34,3 +34,7 @@ UI/서버정책응답·캐시/알림연결은다음작업이다. 기존PR34같�
 2026-12-28T16:27:32.880895+00:00~2026-12-28T16:27:37.489707+00:00: 새입력24+기존161=순수185개 PASS/실패오류skip0. 컴파일과실제선택테스트를구분했다. freshnpmci/기준Node4·Vitest170 후엄격응답호환의새2개실패를관찰했고, 최소파서보완후Node4/Vitest174·typecheck/ESLint/build PASS. 문서23·Python55·OpenAPI21operations/25schemas/16요청사례·링크168 PASS. 기존D15검사의구operation20기대만21로조정했으며예약180분/14일·제한null정책은보존했다.
 
 백업전실제연장/원본보존을추가해target복원후반복200/시각감사불변·누적초과400·가용21을확인하도록했다. 기존복원5표식과최종ACTIVE2/CANCELLED1·원자롤백/자기정리는유지한다. 이실제PG/HTTP/컨테이너/복원의새같은SHA GREEN은아직실행완료전이며최종Checks/이슈40에실제결과를별도기록한다.
+
+## 독립 검토와 취소 이력 보강
+
+독립 검토eb287e6에서신규Critical0/Important0/Minor1을받았다. Minor는V004→V005테스트가취소이력보존을표방하지만ACTIVE단일행만seed한공백이다. V004에서고정취소시각/주체/updated_at의CANCELLED행을추가하고정렬전체행JSON과모든원본NULL을전후비교하도록보강했다. 제품migration은바꾸지않았다. 보강의컴파일/최종같은SHA실제PG결과를별도로확인하며새SHA가독립재검토됐다고기록하지않는다.

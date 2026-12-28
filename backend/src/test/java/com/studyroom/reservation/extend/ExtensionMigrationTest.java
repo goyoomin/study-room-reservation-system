@@ -14,10 +14,12 @@ class ExtensionMigrationTest {
     @Test void upgradesV004WithoutChangingExistingRowsIdentifiersOrCancellationHistory()throws Exception {
         String url=database();Flyway.configure().dataSource(url,DB.getUsername(),DB.getPassword()).target("004").load().migrate();
         try(var c=connect(url);var s=c.createStatement()) {
-            seed(s);String before=text(s,"SELECT to_jsonb(r)::text FROM reservations r");
+            seed(s);
+            s.executeUpdate("INSERT INTO reservations(member_id,room_id,start_at,end_at,attendee_count,status,cancelled_at,cancelled_by,updated_at) VALUES (1,1,'2027-01-05T03:00Z','2027-01-05T04:00Z',1,'CANCELLED','2027-01-04T03:00Z',1,'2027-01-04T04:00Z')");
+            String before=text(s,"SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id)::text FROM reservations r");
             assertThat(Flyway.configure().dataSource(url,DB.getUsername(),DB.getPassword()).load().migrate().migrationsExecuted).isEqualTo(1);
-            assertThat(text(s,"SELECT (to_jsonb(r)-'original_end_at')::text FROM reservations r")).isEqualTo(before);
-            assertThat(text(s,"SELECT original_end_at IS NULL FROM reservations")).isEqualTo("t");
+            assertThat(text(s,"SELECT jsonb_agg((to_jsonb(r)-'original_end_at') ORDER BY r.id)::text FROM reservations r")).isEqualTo(before);
+            assertThat(text(s,"SELECT bool_and(original_end_at IS NULL) FROM reservations")).isEqualTo("t");
             assertThat(text(s,"SELECT count(*) FROM flyway_schema_history WHERE version='005' AND success")).isEqualTo("1");
             assertThat(Flyway.configure().dataSource(url,DB.getUsername(),DB.getPassword()).load().migrate().migrationsExecuted).isZero();
         }
