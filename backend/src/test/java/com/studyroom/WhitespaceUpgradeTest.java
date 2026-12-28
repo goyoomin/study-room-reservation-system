@@ -27,7 +27,7 @@ class WhitespaceUpgradeTest {
         try (var old = legacyDatabase()) {
             seed(old);
             old.execute("UPDATE rooms SET description=? WHERE id=1", "\t설명 내부와 경계 공백\n");
-            assertThat(old.migrate()).isEqualTo(1);
+            assertThat(old.migrate()).isEqualTo(2);
             assertThat(old.number("SELECT member_id FROM reservations WHERE id=1")).isEqualTo(1);
             assertThat(old.number("SELECT room_id FROM reservations WHERE id=1")).isEqualTo(1);
             assertThat(old.text("SELECT name FROM rooms WHERE id=1")).isEqualTo("Room");
@@ -92,7 +92,7 @@ class WhitespaceUpgradeTest {
             old.execute("UPDATE members SET email=? WHERE id=1", "\tperson@example.test\t");
             refused(old);
             old.execute("UPDATE members SET email='person@example.test' WHERE id=1");
-            assertThat(old.migrate()).isEqualTo(1);
+            assertThat(old.migrate()).isEqualTo(2);
             assertThat(old.number("SELECT member_id FROM reservations WHERE id=1")).isEqualTo(1);
             assertThat(old.migrate()).isZero();
         }

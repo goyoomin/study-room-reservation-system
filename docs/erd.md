@@ -38,6 +38,7 @@ erDiagram
         bigint room_id FK
         timestamptz start_at
         timestamptz end_at
+        timestamptz original_end_at "NULL은 미연장"
         integer attendee_count
         varchar status
         timestamptz created_at
@@ -78,7 +79,7 @@ erDiagram
 |---|---|
 | members | email VARCHAR(254) UNIQUE·trim/lower 정규화; password_hash VARCHAR(255); name VARCHAR(50), 길이2~50; role VARCHAR(20) USER/ADMIN; created_at/updated_at |
 | rooms | name VARCHAR(50) 길이1~50·trim 저장; location VARCHAR(100) 길이1~100; capacity INTEGER1~100; description VARCHAR(1000) NULL 가능; status VARCHAR(20) ACTIVE/INACTIVE; created_at/updated_at |
-| reservations | member_id/room_id FK; start_at/end_at; attendee_count INTEGER1~100; status VARCHAR(20) ACTIVE/CANCELLED; created_at/updated_at; cancelled_at/cancelled_by FK는 NULL 가능 |
+| reservations | member_id/room_id FK; start_at/end_at; attendee_count INTEGER1~100; status VARCHAR(20) ACTIVE/CANCELLED; created_at/updated_at; cancelled_at/cancelled_by FK 및 original_end_at은 NULL 가능 |
 | closures | room_id/created_by FK; start_at/end_at; reason VARCHAR(200) 길이1~200; status VARCHAR(20) ACTIVE/RELEASED; created_at/updated_at; released_at/released_by FK는 NULL 가능 |
 | audit_logs | actor_id FK는 최초 SYSTEM 작업만 NULL 가능; actor_type VARCHAR(20) MEMBER/SYSTEM; action VARCHAR(50); resource_type VARCHAR(30); resource_id BIGINT; occurred_at; changes JSONB (민감정보 제외) |
 
@@ -151,6 +152,8 @@ READ COMMITTED, @Transactional, 룸은 PESSIMISTIC_WRITE(SELECT FOR UPDATE).
 
 별도 조회문은 잠금을 얻은 뒤 READ COMMITTED의 최신 커밋 데이터를 읽는다. 가용성 결과를 재사용하지 않는다.
 동일 회원이 다른 룸에 동시에 생성하면 룸 잠금만으로는 직렬화되지 않는다. 회원 배타 제약이 최종 방어선이다.
+A07-3 생성은 룸 다음에 회원 행도 잠가 동일 회원의 다른 룸 요청을 직렬화한다. 배타 제약은 그대로 유지하며
+역순 회원→룸 잠금을 도입하지 않는다. [생성 계약](reservation-create.md)과 [선택 이유](decisions.md)를 따른다.
 사전 조회가 모두 통과해도 INSERT/flush/commit에서 제약 위반이 날 수 있으므로 트랜잭션 **바깥 경계**에서
 SQLSTATE23P01과 내부 제약을 구별해 409 RESERVATION_CONFLICT / MEMBER_RESERVATION_CONFLICT /
 CLOSURE_CONFLICT로 매핑한다. 실패한 트랜잭션 안에서 쿼리를 계속하거나 201을 먼저 보내지 않는다.
@@ -176,3 +179,11 @@ A02 공통 migration PR에서 btree_gist·members/rooms/reservations/closures·�
 가용성 A05 이전 공통 테이블 준비, A07 잠금 계약 선행. 번호는 송원진이 예약·관리한다.
 기존 적용 Flyway 수정/순서 뒤바꿈 금지, 새 migration으로 변경하고 ddl-auto=validate.
 A02에서 확장 권한·깨끗한 DB 적용·업그레이드·JPA validate를 실제 검증한다. A01은 실행하지 않았다.
+
+## V005 예약 연장 원본 종료 (2026-12-28)
+
+`reservations.original_end_at TIMESTAMPTZ NULL`을 새 Flyway로 추가한다. NULL은 미연장이며 첫 연장의 UPDATE에서 이전 end_at을 원본으로 함께 기록한다. 이후 연장은 저장된 원본을 그대로 사용한다. 유효 원본 응답은 `COALESCE(original_end_at,end_at)`이다. CHECK는 원본이 있으면 `start_at < original_end_at <= end_at`을 요구한다. 숫자 정책은 서버 Rules에서 검증하며 DB에 별도60/240 기본값을 만들지 않는다.
+
+V001~V004는 수정하지 않는다. 기존 행의 시간·ID·취소 이력·FK를 백필/변환하지 않고 기존 INSERT/취소 SQL과 호환한다. 원본을 클라이언트가 지정하거나 NULL로 되돌리는 API는 없다. 원본 보존은 공통 잠금/조건부 UPDATE 경로가 책임지며 권한 있는 직접 SQL 변경까지 불변으로 만드는 트리거는 이번 도입하지 않는다. 시간대와 JPA validate는 유지한다.
+
+DDL의 ACCESS EXCLUSIVE 잠금과 CHECK 검증 비용은 존재한다. 운영 DB에 적용하지 않았으며 무중단/대규모 데이터 검증을 주장하지 않는다. 롤백 시 컬럼/원본 데이터를 삭제하지 않고 수정은 새 전진 migration으로 수행한다. 이미4시간으로 연장된 예약/신규 응답 필드의 이전 코드 호환성은 배포 전 별도 검토한다. 번호 V005를 송원진이 예약하며 다음 변경은 V006부터 조율한다.

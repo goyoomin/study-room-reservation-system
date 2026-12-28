@@ -61,8 +61,8 @@ export function MyReservationDetailPage({ memberId }: { memberId: string }) {
     }, retry: false })
   const cancel = useMutation({ mutationFn: () => myReservationApi.cancel(reservationId!), retry: false,
     onSuccess: async () => {
-      await Promise.all(['my-reservations', 'my-reservation', 'availability', 'admin-reservations']
-        .map(key => client.invalidateQueries({ queryKey: [key] })))
+      await Promise.all([['my-reservations'], ['my-reservation'], ['availability'], ['admin', 'reservations']]
+        .map(queryKey => client.invalidateQueries({ queryKey })))
       setConfirm(false)
     },
     onSettled: () => { submitting.current = false },

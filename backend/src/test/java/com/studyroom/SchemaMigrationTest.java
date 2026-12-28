@@ -143,7 +143,7 @@ class SchemaMigrationTest {
                 inserted.next(); originalId = inserted.getLong(1);
             }
             assertThat(Flyway.configure().dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword())
-                    .load().migrate().migrationsExecuted).isEqualTo(3);
+                    .load().migrate().migrationsExecuted).isEqualTo(4);
             try (var row = statement.executeQuery("SELECT id,name,capacity FROM rooms")) {
                 assertThat(row.next()).isTrue();
                 assertThat(row.getLong("id")).isEqualTo(originalId);

@@ -83,6 +83,23 @@ describe('내 예약 화면', () => {
 })
 
 describe('내 예약 API', () => {
+  it('연장 원본이 있는 실제 서버 형식의 상세와 목록을 읽는다', async () => {
+    const extended = { ...reservation, originalEndAt: reservation.endAt, endAt: '2090-01-01T03:00:00Z' }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(extended))
+      .mockResolvedValueOnce(Response.json({ content: [extended], page: 0, size: 20, totalElements: 1 })))
+    const api = createMyReservationApi('/')
+    expect(await api.detail(reservation.id, new AbortController().signal)).toEqual(extended)
+    expect((await api.list(0, '', new AbortController().signal)).content).toEqual([extended])
+  })
+  it('원본 종료 형식 오류와 추가 개인정보는 상세로 수용하지 않는다', async () => {
+    for (const bad of [{ ...reservation, originalEndAt: 'invalid' }, { ...reservation, originalEndAt: null },
+      { ...reservation, originalEndAt: reservation.endAt, email: 'private@example.test' }]) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(bad)))
+      await expect(createMyReservationApi('/').detail(reservation.id, new AbortController().signal))
+        .rejects.toMatchObject({ status: 502, code: 'INVALID_RESPONSE' })
+    }
+  })
+
   it('주피터 하위 경로와 CSRF 토큰을 사용해 취소한다', async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ headerName: 'X-CSRF-TOKEN', token: 'fake-csrf' }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
@@ -98,4 +115,18 @@ describe('내 예약 API', () => {
     await expect(createMyReservationApi('/').cancel(reservation.id)).rejects.toMatchObject({ status: 401 })
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
+})
+
+
+it('취소 후 운영 현황에 돌아가면 30초 캐시 대신 취소 상태를 다시 읽는다',async()=>{
+  vi.mocked(myReservationApi.detail).mockResolvedValueOnce(reservation).mockResolvedValue(cancelled)
+  vi.mocked(myReservationApi.cancel).mockResolvedValue()
+  const client=setup(`/my-reservations/${reservation.id}`)
+  const key=['admin','reservations','1',{sort:'startAt,asc',page:0,size:20}]
+  client.setQueryData(key,{content:[{...reservation,memberName:'가상회원'}],page:0,size:20,totalElements:1})
+  await screen.findByText('가상 룸')
+  fireEvent.click(screen.getByRole('button',{name:'예약 취소'}));fireEvent.click(screen.getByRole('button',{name:'취소 확인'}))
+  await screen.findByText('취소됨')
+  const next=await client.fetchQuery({queryKey:key,staleTime:30000,queryFn:async()=>({content:[{...cancelled,memberName:'가상회원'}],page:0,size:20,totalElements:1})})
+  expect(next.content[0].status).toBe('CANCELLED')
 })

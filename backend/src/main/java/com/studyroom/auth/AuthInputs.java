@@ -33,11 +33,25 @@ public class AuthInputs {
         return value;
     }
     public void password(String value, boolean signup) {
-        if (value == null || value.codePointCount(0, value.length()) < (signup ? 12 : 1)
+        if (value == null || value.codePointCount(0, value.length()) < (signup ? 8 : 1)
                 || value.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw AuthFailure.validation("password", signup ? "비밀번호는 12자 이상, UTF-8 72바이트 이하로 입력해 주세요."
+            throw AuthFailure.validation("password", signup ? "비밀번호는 8자 이상, UTF-8 72바이트 이하로 입력해 주세요."
                     : "비밀번호는 1자 이상, UTF-8 72바이트 이하로 입력해 주세요.");
         }
+        if (signup && !hasThreeKinds(value)) {
+            throw AuthFailure.validation("password", "영문 대문자·소문자·숫자·특수문자 중 3종류 이상을 포함해 주세요.");
+        }
+    }
+    private static boolean hasThreeKinds(String value) {
+        int kinds = 0;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c >= 'a' && c <= 'z') kinds |= 1;
+            else if (c >= 'A' && c <= 'Z') kinds |= 2;
+            else if (c >= '0' && c <= '9') kinds |= 4;
+            else if (c >= 0x21 && c <= 0x7e) kinds |= 8;
+        }
+        return Integer.bitCount(kinds) >= 3;
     }
     public void signupPassword(String password, String confirmation) {
         password(password, true);
