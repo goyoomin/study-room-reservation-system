@@ -38,3 +38,7 @@ UI/서버정책응답·캐시/알림연결은다음작업이다. 기존PR34같�
 ## 독립 검토와 취소 이력 보강
 
 독립 검토eb287e6에서신규Critical0/Important0/Minor1을받았다. Minor는V004→V005테스트가취소이력보존을표방하지만ACTIVE단일행만seed한공백이다. V004에서고정취소시각/주체/updated_at의CANCELLED행을추가하고정렬전체행JSON과모든원본NULL을전후비교하도록보강했다. 제품migration은바꾸지않았다. 보강의컴파일/최종같은SHA실제PG결과를별도로확인하며새SHA가독립재검토됐다고기록하지않는다.
+
+## 구현 후보의 원격 실패와 컨테이너 검증 보완
+
+eb287e6의backend52337922413은실제PG/전체Java/JAR·DB중단진단·Compose/context까지통과했으나verify_backend_container.py:128의기존migration개수4단언에서실패해API/복원후속단계는skipped였다. V005를포함한5개와version005성공1개를명시적으로검사하도록기대값을보완했다. 기준완화/수동rerun/환경오류추정/제품테스트실패은폐가아니며같은최종새SHA전체CI로재검증한다. 이이전실패로그/실행메타데이터는별도보존한다.

@@ -125,7 +125,8 @@ def main():
                 base = "http://" + port
                 anonymous = Client(base)
                 assert anonymous.request("/ops/health")["status"] == "UP"
-                assert database("SELECT count(*) FROM flyway_schema_history WHERE success") == "4"
+                assert database("SELECT count(*) FROM flyway_schema_history WHERE success") == "5"
+                assert database("SELECT count(*) FROM flyway_schema_history WHERE success AND version='005'") == "1"
                 passed("기본 DB 전용 실행·app 프로필·실제 health·Flyway 4건")
 
                 host = inspect(backend, "{{json .HostConfig}}")
@@ -198,7 +199,8 @@ def main():
                 wait_for(started, "백엔드 재기동")
                 member.request("/auth/me", 401)
                 assert database("SELECT count(*) FROM reservations WHERE status='ACTIVE'") == "1"
-                assert database("SELECT count(*) FROM flyway_schema_history WHERE success") == "4"
+                assert database("SELECT count(*) FROM flyway_schema_history WHERE success") == "5"
+                assert database("SELECT count(*) FROM flyway_schema_history WHERE success AND version='005'") == "1"
                 passed("백엔드 재시작 후 예약/마이그레이션 보존·기존 메모리 세션 무효화")
 
                 bad = command[:]
