@@ -55,3 +55,12 @@
 }
 
 .auth-status-card { padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: white; }
+
+.admin-console-header .auth-nav-inner { max-width: none; gap: 12px; }
+.admin-console-badge { background: var(--tint); color: var(--primary); font-size: 11px; line-height: 20px; padding: 1px 10px; border-radius: 20px; white-space: nowrap; }
+@media(max-width:640px) {
+  .account-nav { flex-wrap: wrap; justify-content: flex-end; }
+  .admin-console-header .auth-nav-inner { gap: 8px; }
+  .admin-console-header .account-nav { width: 100%; justify-content: flex-end; margin-top: 4px; }
+  .admin-console-header .brand-mark { width: 28px; height: 28px; background: var(--primary); color: white; }
+}

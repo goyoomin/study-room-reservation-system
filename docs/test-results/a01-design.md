@@ -63,3 +63,19 @@
 ## 이전 검증 이력 보존
 커밋0e51ee1의 구 초안은 OpenAPI3.0·18개API·9개CSRF변경요청·109참조·14문서링크 검사 통과 기록이었다.
 그 당시 최대4시간/30일 정책은 사용자 결정으로 대체됐다. 이전 PASS를 현재 새 계약의 검증 증거로 재사용하지 않는다.
+
+## 2026-12-27 D15 명세 확장값 정합화
+
+담당 송원진. 기준 `e4954dd2c1ac4b5ad5569616a58863c733d33ffb`의 변경 작업트리에서 검사했다. 제출 커밋과 원격 결과는 PR25의 Git/Checks 및 이슈24에 연결한다. 환경은 Linux aarch64·Python 3.13.15이며 최초 GREEN 시작은 2026-12-27T14:32:39.919694+00:00이다.
+
+`maxClosureMinutes: 43200`과 검사기의 같은 고정값이 D15의 최대 기간 미설정과 달랐다. 기존 키를 보존해 명시적 null로 정정하고, 0/누락/문자열과 구분하는 뜻을 D15에 기록했다. API 경로·요청/응답 schema·실행 제품 및 일반 예약 정책은 바꾸지 않았다.
+
+- 새 회귀6개를 기존 명세/검사기에 먼저 실행: 3FAIL/0ERROR. 현 문서의43200, 명시적null 거절, 과거43200 허용이 각각 실패 원인이다.
+- 보완 후 `python3 scripts/validate_docs.py`: OpenAPI3.1,20개 operation·23개 schema·16개 요청 계약 PASS.
+- `python3 -m unittest discover -s scripts/tests -v`: 새 정책6개+기존 PR 경로7개, 총13 PASS. 실제 검사기를 별도 파일/CWD에서 호출하며 원본 명세를 수정하지 않는다. null 허용,43200·0/음수/불리언/문자열/배열·누락 거절, 예약 단위/최소/최대/날짜 범위 오변경 거절을 확인했다.
+- `python3 -m unittest discover -s backend/scripts/tests -v`: 기존47 PASS.
+- `git diff --check`: PASS. docs CI의 기존 unittest discover 명령은 유지하고 단계명만 범위에 맞게 바꿨다.
+
+로컬 PostgreSQL·전체 Java 서버·실제/모의 브라우저·Docker 이미지는 이번에 실행하지 않았다(NOT RUN). 문서/검사 변경이며 최근 native-thread/Docker 장애와 기존 미리보기 보존을 고려했다. 최신 제출 SHA의 원격 CI5개와 실제 실행 단계는 별도로 확인한다. 이 기록은 원격 CI의 미확인 결과를 성공으로 선기록하지 않는다.
+
+PR34의 같은 ADMIN 재확인 후 초안/필터 소실 P2는 그대로 남는다. 이번 문서 정합화는 사람 승인·Ready 전환·병합·배포·전체 운영 수용을 뜻하지 않는다.
