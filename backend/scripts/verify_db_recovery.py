@@ -148,7 +148,7 @@ def main():
                                       body={"endAt": f"{tomorrow}T11:30:00+09:00"}, csrf=True)
             assert extended["originalEndAt"] == reservation["endAt"], "백업 전 최초 종료 보존 실패"
             actor = actors[0]["id"]
-            # 미구현 취소/제한 API 대체 성공이 아닌, 오직 격리된 복원 fixture이다.
+            # 취소/제한 API 검증을 대체하지 않는, 격리된 복원 fixture이다.
             sql(source, f"""INSERT INTO reservations(member_id,room_id,start_at,end_at,attendee_count,status,cancelled_at,cancelled_by)
                 VALUES ({actor},{other_room},'{tomorrow}T12:00:00+09:00','{tomorrow}T13:00:00+09:00',1,'CANCELLED',current_timestamp,{actor});
                 INSERT INTO closures(room_id,created_by,start_at,end_at,reason,status) VALUES ({room},{actor},'{tomorrow}T14:00:00+09:00','{tomorrow}T15:00:00+09:00','가상점검','ACTIVE');

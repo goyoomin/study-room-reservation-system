@@ -1761,7 +1761,7 @@ components:
           format: int64
   responses:
     '400':
-      description: 잘못된 입력·요청 형식 (VALIDATION_ERROR, INVALID_RESERVATION_TIME)
+      description: 잘못된 입력·요청 형식 (VALIDATION_ERROR, INVALID_RESERVATION_TIME, INVALID_RESERVATION_EXTENSION)
       content:
         application/problem+json:
           schema:
@@ -1775,6 +1775,7 @@ components:
                   enum:
                   - VALIDATION_ERROR
                   - INVALID_RESERVATION_TIME
+                  - INVALID_RESERVATION_EXTENSION
     '401':
       description: 미인증/인증 실패 (AUTHENTICATION_REQUIRED, INVALID_CREDENTIALS)
       content:
@@ -1824,7 +1825,7 @@ components:
     '409':
       description: 중복/현재 상태 충돌 (EMAIL_ALREADY_EXISTS, ROOM_NAME_DUPLICATED, ROOM_INACTIVE,
         ROOM_CAPACITY_EXCEEDED, RESERVATION_CONFLICT, MEMBER_RESERVATION_CONFLICT,
-        RESERVATION_ALREADY_STARTED, CLOSURE_CONFLICT)
+        RESERVATION_ALREADY_STARTED, RESERVATION_EXTENSION_UNAVAILABLE, CLOSURE_CONFLICT)
       content:
         application/problem+json:
           schema:
@@ -1843,6 +1844,7 @@ components:
                   - RESERVATION_CONFLICT
                   - MEMBER_RESERVATION_CONFLICT
                   - RESERVATION_ALREADY_STARTED
+                  - RESERVATION_EXTENSION_UNAVAILABLE
                   - CLOSURE_CONFLICT
     '429':
       description: 로그인 요청 제한 (RATE_LIMIT_EXCEEDED)
