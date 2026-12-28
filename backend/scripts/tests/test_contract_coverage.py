@@ -18,7 +18,7 @@ class ContractCoverageTests(unittest.TestCase):
     def test_every_current_operation_requires_a_real_success(self):
         documented = {(method, path) for path, methods in self.contract.spec["paths"].items()
                       for method in methods if method in {"get", "post", "patch", "delete"}}
-        self.assertEqual(20, len(documented))
+        self.assertEqual(21, len(documented))
         self.assertEqual(documented, IMPLEMENTED)
         self.assertEqual(frozenset(), PLANNED)
 

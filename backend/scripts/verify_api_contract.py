@@ -28,6 +28,7 @@ IMPLEMENTED = frozenset({
     ("get", "/api/v1/admin/reservations"),
     ("get", "/api/v1/reservations/me"), ("get", "/api/v1/reservations/{reservationId}"),
     ("delete", "/api/v1/reservations/{reservationId}"),
+    ("patch", "/api/v1/reservations/{reservationId}/extension"),
     ("get", "/api/v1/admin/rooms"), ("post", "/api/v1/admin/rooms"),
     ("patch", "/api/v1/admin/rooms/{roomId}"), ("patch", "/api/v1/admin/rooms/{roomId}/status"),
     ("get", "/api/v1/admin/closures"), ("post", "/api/v1/admin/closures"),
@@ -248,6 +249,31 @@ def main():
             verify_management_contract(anonymous, member, admin, sql, account=account,
                                        reservation=reservation, room_id=room_id, tomorrow=tomorrow,
                                        availability_path=availability_path, booking=booking)
+            # 기존20개회귀의 최종상태를확인한뒤 별도룸의연장을실제호출한다.
+            extension_room = admin.request("post", "/api/v1/admin/rooms", 201, csrf=True,
+                                           body={"name": "연장검증-" + uuid.uuid4().hex[:12], "location": "가상시설", "capacity": 4, "description": None, "status": "ACTIVE"})
+            extension_booking = member.request("post", "/api/v1/reservations", 201, csrf=True,
+                                               body={"roomId": extension_room["id"], "startAt": f"{tomorrow}T15:00:00+09:00", "endAt": f"{tomorrow}T16:00:00+09:00", "attendeeCount": 2})
+            assert extension_booking["originalEndAt"] == extension_booking["endAt"]
+            extension_template = "/api/v1/reservations/{reservationId}/extension"
+            extension_path = "/api/v1/reservations/" + extension_booking["id"] + "/extension"
+            extension_body = {"endAt": f"{tomorrow}T16:30:00+09:00"}
+            anonymous.request("patch", extension_template, 401, path=extension_path, body=extension_body, csrf=True, code="AUTHENTICATION_REQUIRED")
+            member.request("patch", extension_template, 403, path=extension_path, body=extension_body, code="CSRF_INVALID")
+            admin.request("patch", extension_template, 404, path=extension_path, body=extension_body, csrf=True, code="RESERVATION_NOT_FOUND")
+            extended = member.request("patch", extension_template, 200, path=extension_path, body=extension_body, csrf=True)
+            assert extended["originalEndAt"] == extension_booking["endAt"]
+            repeated = member.request("patch", extension_template, 200, path=extension_path, body=extension_body, csrf=True)
+            assert repeated["updatedAt"] == extended["updatedAt"]
+            extended = member.request("patch", extension_template, 200, path=extension_path, body={"endAt": f"{tomorrow}T17:00:00+09:00"}, csrf=True)
+            assert extended["originalEndAt"] == extension_booking["endAt"]
+            member.request("patch", extension_template, 400, path=extension_path, body={"endAt": f"{tomorrow}T17:30:00+09:00"}, csrf=True, code="INVALID_RESERVATION_EXTENSION")
+            assert sql("SELECT count(*) FROM audit_logs WHERE action='RESERVATION_EXTENDED' AND resource_id=" + extension_booking["id"] + ";") == "2"
+            assert sql("SELECT original_end_at < end_at FROM reservations WHERE id=" + extension_booking["id"] + ";") == "t"
+            extension_detail = member.request("get", "/api/v1/reservations/{reservationId}", 200, path="/api/v1/reservations/" + extension_booking["id"])
+            assert extension_detail["endAt"] == extended["endAt"] and extension_detail["originalEndAt"] == extension_booking["endAt"]
+            member.request("delete", "/api/v1/reservations/{reservationId}", 204, path="/api/v1/reservations/" + extension_booking["id"], csrf=True)
+            print("PASS: 연장 API21번째 실제200·30+30 누적·원본종료보존·반복200/감사2·인증/CSRF/타인404·초과400·조회/취소", flush=True)
             member.request("post", "/api/v1/auth/logout", 204, csrf=True)
             member.request("get", "/api/v1/auth/me", 401)
             limited_email = "limit-" + uuid.uuid4().hex + "@example.test"
@@ -257,15 +283,16 @@ def main():
             anonymous.request("post", "/api/v1/auth/login", 429,
                               body={"email": limited_email, "password": "wrong-fake-password"}, csrf=True)
             assert sql("SELECT count(*) FROM reservations WHERE status='ACTIVE';") == "1"
-            assert sql("SELECT count(*) FROM reservations WHERE member_id=" + account["id"] + ";") == "2"
+            assert sql("SELECT count(*) FROM reservations WHERE member_id=" + account["id"] + ";") == "3"
+            assert sql("SELECT count(*) FROM reservations WHERE status='CANCELLED';") == "2"
             run(["docker", "stop", name], env=env)
             anonymous.request("get", "/api/v1/rooms", 503)
             assert contract.covered_operations == IMPLEMENTED, "실제 operation 검증 누락"
             assert contract.successful_operations == IMPLEMENTED, "성공 응답을 검증하지 않은 operation 존재"
             count = sum(client.response_count for client in (anonymous, member, admin))
             print(f"PASS: 실제 API {len(IMPLEMENTED)} operation / HTTP 응답 계약 {count}건", flush=True)
-            print("PASS: 예약 최종 DB ACTIVE1·CANCELLED1·회원 소유2·중복/실패 추가 저장 없음·가용26→24→23→24→26→24", flush=True)
-            print("PASS: 모든20개 operation의 성공 응답 계약 검증·미구현 operation0", flush=True)
+            print("PASS: 예약 최종 DB ACTIVE1·CANCELLED2·회원 소유3·기존20개회귀+새연장1건취소·실패/반복추가갱신없음", flush=True)
+            print(f"PASS: 모든{len(IMPLEMENTED)}개 operation의 성공 응답 계약 검증·미구현 operation0", flush=True)
         finally:
             try:
                 try:

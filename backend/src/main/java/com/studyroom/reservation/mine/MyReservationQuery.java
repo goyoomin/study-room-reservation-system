@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** 본인 예약만 조회한다. 룸이 비활성이어도 예약과 현재 룸 이름을 보존한다. */
 @Service
 class MyReservationQuery {
-    private static final String FIELDS = "r.id,r.member_id,r.room_id,room.name AS room_name,r.start_at,r.end_at,r.attendee_count,r.status,r.created_at,r.updated_at,r.cancelled_at,r.cancelled_by";
+    private static final String FIELDS = "r.id,r.member_id,r.room_id,room.name AS room_name,r.start_at,r.end_at,COALESCE(r.original_end_at,r.end_at) AS original_end_at,r.attendee_count,r.status,r.created_at,r.updated_at,r.cancelled_at,r.cancelled_by";
     private final JdbcTemplate jdbc;
     MyReservationQuery(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
@@ -49,12 +49,12 @@ class MyReservationQuery {
         return new Reservation(Long.toString(rs.getLong("id")), Long.toString(rs.getLong("member_id")),
                 Long.toString(rs.getLong("room_id")), rs.getString("room_name"),
                 rs.getObject("start_at", OffsetDateTime.class).toInstant(), rs.getObject("end_at", OffsetDateTime.class).toInstant(),
-                rs.getInt("attendee_count"), rs.getString("status"), rs.getObject("created_at", OffsetDateTime.class).toInstant(),
+                rs.getObject("original_end_at", OffsetDateTime.class).toInstant(), rs.getInt("attendee_count"), rs.getString("status"), rs.getObject("created_at", OffsetDateTime.class).toInstant(),
                 rs.getObject("updated_at", OffsetDateTime.class).toInstant(), cancelledAt == null ? null : cancelledAt.toInstant(),
                 cancelledBy == null ? null : cancelledBy.toString());
     }
     record Page(List<Reservation> content, int page, int size, long totalElements) {}
-    record Reservation(String id, String memberId, String roomId, String roomName, Instant startAt, Instant endAt,
+    record Reservation(String id, String memberId, String roomId, String roomName, Instant startAt, Instant endAt, Instant originalEndAt,
                        int attendeeCount, String status, Instant createdAt, Instant updatedAt, Instant cancelledAt, String cancelledBy) {}
 }
 final class ReservationMissing extends RuntimeException {}

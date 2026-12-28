@@ -1,6 +1,9 @@
 package com.studyroom.reservation.create;
 
 import com.studyroom.common.error.ProblemWriter;
+import com.studyroom.reservation.extend.ExtensionFailure;
+import com.studyroom.reservation.extend.InvalidReservationExtension;
+import com.studyroom.reservation.extend.ReservationExtensionController;
 import com.studyroom.room.locking.RoomLockNotFound;
 import jakarta.servlet.http.*;
 import java.io.IOException;
@@ -18,7 +21,7 @@ import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.ObjectMapper;
 
 /** 트랜잭션 프록시의 flush/commit 실패도 바깥 HTTP 경계에서 처리한다. */
-@RestControllerAdvice(assignableTypes = ReservationCreateController.class)
+@RestControllerAdvice(assignableTypes = {ReservationCreateController.class, ReservationExtensionController.class})
 class ReservationErrors {
     private final ObjectMapper mapper;
     ReservationErrors(ObjectMapper mapper) { this.mapper = mapper; }
@@ -28,6 +31,10 @@ class ReservationErrors {
         String code = "INTERNAL_SERVER_ERROR", message = "예약을 처리하지 못했습니다. 잠시 후 다시 확인해 주세요.";
         if (exception instanceof ReservationFailure failure) {
             status = failure.status(); code = failure.code(); message = failure.getMessage();
+        } else if (exception instanceof ExtensionFailure failure) {
+            status = failure.status(); code = failure.code(); message = failure.getMessage();
+        } else if (exception instanceof InvalidReservationExtension) {
+            status = HttpStatus.BAD_REQUEST; code = "INVALID_RESERVATION_EXTENSION"; message = "예약 연장 시간과 최대 길이를 확인해 주세요.";
         } else if (exception instanceof InvalidReservationTime) {
             status = HttpStatus.BAD_REQUEST; code = "INVALID_RESERVATION_TIME"; message = "예약 가능한 날짜와 시간을 확인해 주세요.";
         } else if (exception instanceof HttpMessageNotReadableException) {

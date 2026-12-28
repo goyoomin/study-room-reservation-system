@@ -49,7 +49,7 @@ class DocsPolicyTest(unittest.TestCase):
         self.assertIsNone(policy["maxClosureMinutes"])
         result = self.run_validator()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(result.stdout)["operations"], 20)
+        self.assertEqual(json.loads(result.stdout)["operations"], 21)
 
     def test_explicit_null_is_accepted_without_changing_booking_policy(self):
         self.spec["x-booking-policy"]["maxClosureMinutes"] = None

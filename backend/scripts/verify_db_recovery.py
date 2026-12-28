@@ -142,6 +142,11 @@ def main():
             tomorrow = (datetime.fromisoformat(detail["serverNow"].replace("Z", "+00:00")).astimezone(ZoneInfo("Asia/Seoul")).date() + timedelta(days=1))
             booking = {"roomId": room, "startAt": f"{tomorrow}T10:00:00+09:00", "endAt": f"{tomorrow}T11:00:00+09:00", "attendeeCount": 2}
             reservation = member.request("post", "/api/v1/reservations", 201, body=booking, csrf=True)
+            extension_template = "/api/v1/reservations/{reservationId}/extension"
+            extension_path = "/api/v1/reservations/" + reservation["id"] + "/extension"
+            extended = member.request("patch", extension_template, 200, path=extension_path,
+                                      body={"endAt": f"{tomorrow}T11:30:00+09:00"}, csrf=True)
+            assert extended["originalEndAt"] == reservation["endAt"], "백업 전 최초 종료 보존 실패"
             actor = actors[0]["id"]
             # 미구현 취소/제한 API 대체 성공이 아닌, 오직 격리된 복원 fixture이다.
             sql(source, f"""INSERT INTO reservations(member_id,room_id,start_at,end_at,attendee_count,status,cancelled_at,cancelled_by)
@@ -189,11 +194,21 @@ def main():
             page = operator.request("get", "/api/v1/admin/reservations", 200)
             assert page["totalElements"] == 2, "복원 예약/취소 내역 누락"
             availability = member.request("get", "/api/v1/rooms/{roomId}/availability", 200, path=f"/api/v1/rooms/{room}/availability?date={tomorrow}")
-            assert len(availability["slots"]) == 22, "복원 예약/제한 가용성 불일치"
+            assert len(availability["slots"]) == 21, "복원 예약/제한 가용성 불일치"
+            restored_detail = member.request("get", "/api/v1/reservations/{reservationId}", 200,
+                                              path="/api/v1/reservations/" + reservation["id"])
+            assert restored_detail["originalEndAt"] == reservation["endAt"] and restored_detail["endAt"] == extended["endAt"], "복원된 연장 원본/종료 불일치"
+            old_audits = sql(target, "SELECT count(*) FROM audit_logs WHERE action='RESERVATION_EXTENDED';")
+            repeated = member.request("patch", extension_template, 200, path=extension_path,
+                                      body={"endAt": f"{tomorrow}T11:30:00+09:00"}, csrf=True)
+            assert repeated["updatedAt"] == extended["updatedAt"] and sql(target, "SELECT count(*) FROM audit_logs WHERE action='RESERVATION_EXTENDED';") == old_audits
+            member.request("patch", extension_template, 400, path=extension_path,
+                           body={"endAt": f"{tomorrow}T12:30:00+09:00"}, csrf=True, code="INVALID_RESERVATION_EXTENSION")
+            print("PASS: 복원된 연장 원본/종료·반복200 시각/감사 불변·누적초과400·가용성21", flush=True)
             # 원본 snapshot에 기록된 최대 ID보다 큰 새 행이 생성되는지 실제 API로 검사한다.
             new_account = member.request("post", "/api/v1/auth/signup", 201, csrf=True, body={"name": "복원후회원", "email": "after-" + uuid.uuid4().hex + "@example.test", "password": password, "passwordConfirmation": password})
             assert int(new_account["id"]) > max(row["id"] for row in source_snapshot["rows"]["members"]), "회원 identity 손실"
-            created = member.request("post", "/api/v1/reservations", 201, csrf=True, body={**booking, "startAt": f"{tomorrow}T11:00:00+09:00", "endAt": f"{tomorrow}T12:00:00+09:00"})
+            created = member.request("post", "/api/v1/reservations", 201, csrf=True, body={**booking, "startAt": f"{tomorrow}T11:30:00+09:00", "endAt": f"{tomorrow}T12:30:00+09:00"})
             assert int(created["id"]) > max(row["id"] for row in source_snapshot["rows"]["reservations"]), "예약 identity 손실"
             for statement, state in [
                 (f"UPDATE members SET role='INVALID' WHERE id={actor}", "23514"),

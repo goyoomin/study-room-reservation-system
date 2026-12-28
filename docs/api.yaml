@@ -49,6 +49,10 @@ x-error-codes:
     httpStatus: 409
   ROOM_CAPACITY_EXCEEDED:
     httpStatus: 409
+  INVALID_RESERVATION_EXTENSION:
+    httpStatus: 400
+  RESERVATION_EXTENSION_UNAVAILABLE:
+    httpStatus: 409
   INVALID_RESERVATION_TIME:
     httpStatus: 400
   RESERVATION_NOT_FOUND:
@@ -485,6 +489,53 @@ paths:
           enum:
           - ACTIVE
           - CANCELLED
+  /api/v1/reservations/{reservationId}/extension:
+    patch:
+      operationId: extendMyReservation
+      summary: 본인 예약 종료 시각 연장
+      description: 본인 ACTIVE 예약만 허용. 룸→회원 잠금 후 최신 상태·서버시각·겹침을 확인한다. 최초 종료부터 누적60분/최초 시작부터 총240분 이하, 현재 종료30분 전까지, 서울 같은날09~22시·30분 경계. 처음 확정한 originalEndAt은 보존한다. 이미 연장된 동일 endAt 재요청은200이며 시각/감사 불변. 일반 생성최대3시간·14개날짜는 유지한다.
+      tags: [예약]
+      security:
+      - SessionCookie: []
+      parameters:
+      - name: reservationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationExtensionRequest'
+      x-error-codes: [VALIDATION_ERROR, INVALID_RESERVATION_EXTENSION, RESERVATION_EXTENSION_UNAVAILABLE, AUTHENTICATION_REQUIRED, CSRF_INVALID, RESERVATION_NOT_FOUND, ROOM_INACTIVE, RESERVATION_CONFLICT, MEMBER_RESERVATION_CONFLICT, INTERNAL_SERVER_ERROR, SERVICE_TEMPORARILY_UNAVAILABLE]
+      responses:
+        '200':
+          description: 연장 성공 또는 이미 확정된 같은 종료 재요청
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
   /api/v1/reservations/{reservationId}:
     get:
       operationId: getMyReservation
@@ -1356,6 +1407,15 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Slot'
+    ReservationExtensionRequest:
+      type: object
+      additionalProperties: false
+      required: [endAt]
+      properties:
+        endAt:
+          type: string
+          format: date-time
+          description: 오프셋 포함한 연장 후 절대 종료 시각. memberId/원본종료/증분시간은 클라이언트가 지정하지 않는다.
     ReservationCreateRequest:
       type: object
       additionalProperties: false
@@ -1384,6 +1444,7 @@ components:
       - roomName
       - startAt
       - endAt
+      - originalEndAt
       - attendeeCount
       - status
       - createdAt
@@ -1402,6 +1463,10 @@ components:
           description: 현재 룸 이름, 비활성도 표시. 과거 이름 스냅샷 제외.
         startAt: *id002
         endAt: *id002
+        originalEndAt:
+          type: string
+          format: date-time
+          description: 최초 확정 종료 시각. 미연장(NULL 저장)은 현재 종료를 반환하며 첫 연장 이후 원본을 보존한다.
         attendeeCount: &id013
           type: integer
           minimum: 1
@@ -1567,6 +1632,8 @@ components:
           - ROOM_NAME_DUPLICATED
           - ROOM_INACTIVE
           - ROOM_CAPACITY_EXCEEDED
+          - INVALID_RESERVATION_EXTENSION
+          - RESERVATION_EXTENSION_UNAVAILABLE
           - INVALID_RESERVATION_TIME
           - RESERVATION_NOT_FOUND
           - RESERVATION_CONFLICT

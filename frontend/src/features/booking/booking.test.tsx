@@ -43,6 +43,21 @@ beforeEach(() => { vi.mocked(authApi.me).mockResolvedValue(null) })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('예약 요청 API', () => {
+  it('새 원본 종료 필드를 가진 서버 응답을 기존 예약 확정으로 검증한다', async () => {
+    const extended = { ...result, originalEndAt: result.endAt }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ headerName: 'X-CSRF-TOKEN', token: 'test' }))
+      .mockResolvedValueOnce(response(extended, 201)))
+    expect(await createBookingApi('/').create(input, member.id)).toEqual(extended)
+  })
+  it('원본 종료가 잘못되거나 개인정보 필드가 섞인 성공은 거절한다', async () => {
+    for (const bad of [{ ...result, originalEndAt: 'invalid' }, { ...result, originalEndAt: null },
+      { ...result, originalEndAt: result.endAt, email: 'private@example.test' }]) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ headerName: 'X-CSRF-TOKEN', token: 'test' }))
+        .mockResolvedValueOnce(response(bad, 201)))
+      await expect(createBookingApi('/').create(input, member.id)).rejects.toMatchObject({ status: 502, uncertain: true })
+    }
+  })
+
   it('새 CSRF 토큰과 하위 경로를 사용하고 본인 ID는 요청에 넣지 않는다', async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(response({ headerName: 'X-CSRF-TOKEN', token: 'test-csrf' }))
       .mockResolvedValueOnce(response(result, 201))

@@ -37,6 +37,9 @@ public class Reservation {
     @Column(name = "end_at", nullable = false)
     private Instant endAt;
 
+    @Column(name = "original_end_at", nullable = true)
+    private Instant originalEndAt;
+
     @Column(name = "attendee_count", nullable = false)
     private int attendeeCount;
 
@@ -71,6 +74,7 @@ public class Reservation {
     public Long getRoomId() { return roomId; }
     public Instant getStartAt() { return startAt; }
     public Instant getEndAt() { return endAt; }
+    public Instant getOriginalEndAt() { return originalEndAt == null ? endAt : originalEndAt; }
     public int getAttendeeCount() { return attendeeCount; }
     public Status getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }

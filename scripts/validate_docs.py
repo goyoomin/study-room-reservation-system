@@ -7,7 +7,7 @@ assert s['openapi']=='3.1.0'
 expected={
  ('get','/auth/csrf'),('post','/auth/signup'),('post','/auth/login'),('post','/auth/logout'),('get','/auth/me'),
  ('get','/rooms'),('get','/rooms/{roomId}'),('get','/rooms/{roomId}/availability'),
- ('post','/reservations'),('get','/reservations/me'),('get','/reservations/{reservationId}'),('delete','/reservations/{reservationId}'),
+ ('patch','/reservations/{reservationId}/extension'),('post','/reservations'),('get','/reservations/me'),('get','/reservations/{reservationId}'),('delete','/reservations/{reservationId}'),
  ('get','/admin/rooms'),('post','/admin/rooms'),('patch','/admin/rooms/{roomId}'),('patch','/admin/rooms/{roomId}/status'),
  ('get','/admin/reservations'),('get','/admin/closures'),('post','/admin/closures'),('delete','/admin/closures/{closureId}')}
 actual={(m,p.removeprefix('/api/v1')) for p,ms in s['paths'].items() for m in ms}
@@ -25,7 +25,7 @@ for p,ms in s['paths'].items():
    assert '204' in op['responses'] and 'content' not in op['responses']['204']
   codes=op['x-error-codes']
   for c in codes:assert str(s['x-error-codes'][c]['httpStatus']) in op['responses'],(p,c)
-assert len(ids)==len(set(ids))==20
+assert len(ids)==len(set(ids))==21
 refs=0
 
 def walk(v):

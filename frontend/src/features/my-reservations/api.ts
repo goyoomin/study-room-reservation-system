@@ -4,6 +4,7 @@ const id = z.string().refine(value => /^[1-9][0-9]*$/.test(value) && value.lengt
 const instant = z.iso.datetime({ offset: true })
 const reservationSchema = z.strictObject({
   id, memberId: id, roomId: id, roomName: z.string(), startAt: instant, endAt: instant,
+  originalEndAt: instant.optional(),
   attendeeCount: z.number().int().min(1).max(100), status: z.enum(['ACTIVE', 'CANCELLED']),
   createdAt: instant, updatedAt: instant, cancelledAt: instant.nullable(), cancelledBy: id.nullable(),
 })

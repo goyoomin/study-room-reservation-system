@@ -83,6 +83,23 @@ describe('내 예약 화면', () => {
 })
 
 describe('내 예약 API', () => {
+  it('연장 원본이 있는 실제 서버 형식의 상세와 목록을 읽는다', async () => {
+    const extended = { ...reservation, originalEndAt: reservation.endAt, endAt: '2090-01-01T03:00:00Z' }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(extended))
+      .mockResolvedValueOnce(Response.json({ content: [extended], page: 0, size: 20, totalElements: 1 })))
+    const api = createMyReservationApi('/')
+    expect(await api.detail(reservation.id, new AbortController().signal)).toEqual(extended)
+    expect((await api.list(0, '', new AbortController().signal)).content).toEqual([extended])
+  })
+  it('원본 종료 형식 오류와 추가 개인정보는 상세로 수용하지 않는다', async () => {
+    for (const bad of [{ ...reservation, originalEndAt: 'invalid' }, { ...reservation, originalEndAt: null },
+      { ...reservation, originalEndAt: reservation.endAt, email: 'private@example.test' }]) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(bad)))
+      await expect(createMyReservationApi('/').detail(reservation.id, new AbortController().signal))
+        .rejects.toMatchObject({ status: 502, code: 'INVALID_RESPONSE' })
+    }
+  })
+
   it('주피터 하위 경로와 CSRF 토큰을 사용해 취소한다', async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ headerName: 'X-CSRF-TOKEN', token: 'fake-csrf' }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }))

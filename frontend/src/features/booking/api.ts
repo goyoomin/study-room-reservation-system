@@ -8,6 +8,7 @@ const timestamp = z.iso.datetime({ offset: true })
 const inputSchema = z.strictObject({ roomId: id, startAt: timestamp, endAt: timestamp, attendeeCount: z.number().int().min(1).max(100) })
 const reservationSchema = z.strictObject({
   id, memberId: id, roomId: id, roomName: z.string(), startAt: timestamp, endAt: timestamp,
+  originalEndAt: timestamp.optional(),
   attendeeCount: z.number().int().min(1).max(100), status: z.literal('ACTIVE'),
   createdAt: timestamp, updatedAt: timestamp, cancelledAt: z.null(), cancelledBy: z.null(),
 })
